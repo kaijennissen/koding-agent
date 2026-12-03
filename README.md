@@ -244,6 +244,10 @@ Bash-only is a deliberate choice. In
 bash-only action space than with dedicated file, search and edit tools, at lower cost.
 Weaker models did worse without structured tools, and the study did not evaluate the
 model used here, so the benefit depends on the model.
+More recently, [Freehand](https://arxiv.org/abs/2612.02442) reported strong results
+with a shell-only harness on frontier models, but also gave the model control over
+its context and found weaker results with lower-tier models. Its results are not a
+direct evaluation of this project or evidence that the shell alone explains them.
 
 ## Status and roadmap
 
