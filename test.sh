@@ -16,7 +16,7 @@ case "$1" in
 		}'
 	;;
 	openrouter)
-	curl -v "https://openrouter.ai/api/v1/chat/completions" \
+	curl -v "https://eu.openrouter.ai/api/v1/chat/completions" \
 		-H "Content-Type: application/json" \
 		-H "Authorization: Bearer $OPENROUTER_API_KEY" \
 		-d '{

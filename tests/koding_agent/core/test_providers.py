@@ -141,7 +141,7 @@ def test_ollama_base_url_precedence(
     ("name", "flag", "expected"),
     [
         ("openai", None, "https://api.openai.com/v1"),
-        ("openrouter", None, "https://openrouter.ai/api/v1"),
+        ("openrouter", None, "https://eu.openrouter.ai/api/v1"),
         ("openai", "http://flag:3/v1", "http://flag:3/v1"),
         ("openrouter", "http://flag:3/v1", "http://flag:3/v1"),
     ],

@@ -120,7 +120,7 @@ defaults. All modes work with every provider.
 | --- | --- | --- | --- |
 | `ollama` (default) | `qwen3.8:27b-mlx` | none | `--base-url`, then `$OLLAMA_HOST`, then `http://localhost:11434` |
 | `openai` | none, `--model` required | `OPENAI_API_KEY` (or `--api-key-env`) | `https://api.openai.com/v1` |
-| `openrouter` | none, `--model` required | `OPENROUTER_API_KEY` (or `--api-key-env`) | `https://openrouter.ai/api/v1` |
+| `openrouter` | none, `--model` required | `OPENROUTER_API_KEY` (or `--api-key-env`) | `https://eu.openrouter.ai/api/v1` |
 
 ```sh
 uv run koding-agent --model <other-model> --plain
