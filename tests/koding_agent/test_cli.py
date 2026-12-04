@@ -140,6 +140,27 @@ def test_timeout_must_be_positive(value: str) -> None:
         parse_args(["--timeout", value])
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(["-t", "0"], id="-t-0"),
+        pytest.param(["-t", "-1"], id="-t--1"),
+        pytest.param(["--max-turns", "0"], id="--max-turns-0"),
+        pytest.param(["--command-timeout", "0"], id="--command-timeout-0"),
+        pytest.param(["--command-timeout", "-1"], id="--command-timeout--1"),
+    ],
+)
+def test_turn_and_command_limits_must_be_positive(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        parse_args(argv)
+    assert exc.value.code == 2
+
+
+def test_smallest_positive_limits_are_accepted() -> None:
+    args = parse_args(["-t", "1", "--command-timeout", "0.5"])
+    assert (args.max_turns, args.command_timeout) == (1, 0.5)
+
+
 class FakeProvider:
     """A provider that answers from a script, standing in for `open_provider`."""
 
