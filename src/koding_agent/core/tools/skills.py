@@ -13,6 +13,7 @@ class Skill:
     description: str
     body: str  # frontmatter stripped
     dir: Path  # absolute; the skill's relative paths resolve against it
+    model_invocable: bool = True  # False: hidden from the catalog, still resolvable
 
 
 @dataclass(frozen=True)
@@ -20,8 +21,12 @@ class SkillLibrary:
     skills: dict[str, Skill]
 
     def catalog(self) -> str:
-        """One line per skill: name and description. Empty string when there are no skills."""
-        return "\n".join(f"- {s.name}: {s.description}" for s in self.skills.values())
+        """One line per model-invocable skill: name and description. Empty string when none."""
+        return "\n".join(
+            f"- {s.name}: {s.description}"
+            for s in self.skills.values()
+            if s.model_invocable
+        )
 
     def resolve(self, name: str) -> Skill | None:
         return self.skills.get(name)
@@ -67,7 +72,13 @@ def parse_skill(text: str, source: Path) -> Skill:
     missing = {"name", "description"} - set(meta)
     if missing:
         raise ValueError(f"{source} missing required frontmatter: {missing}")
-    return Skill(meta["name"], meta["description"], body, dir=source.parent.resolve())
+    return Skill(
+        meta["name"],
+        meta["description"],
+        body,
+        dir=source.parent.resolve(),
+        model_invocable=not meta.get("disable-model-invocation", False),
+    )
 
 
 def load_skills(skills_dir: Path | None) -> SkillLibrary:
