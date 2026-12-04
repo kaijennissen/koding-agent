@@ -171,8 +171,6 @@ Notes:
   `uv run pre-commit run` work in `/workspace`. uv creates `/workspace/.venv` on first
   use, which needs network access to PyPI. Caches live under `/workspace` because
   `/tmp` is small and `noexec`.
-- The image also ships this repository's skills at `/app/.agents/skills`; pass
-  `--skills-dir /app/.agents/skills` if the workspace clone has none.
 - Other toolchains need to be added to the `Dockerfile`. The agent cannot install
   system packages.
 - The container still has network access, so it can reach Ollama on the host. Docker

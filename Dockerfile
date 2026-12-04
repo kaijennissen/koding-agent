@@ -15,7 +15,6 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/local/bin/uv
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-COPY .agents/ /app/.agents/
 
 # The harness venv lives in /opt/app. UV_PROJECT_ENVIRONMENT is set only for
 # these build steps, so at runtime `uv run` in /workspace uses the clone's own
