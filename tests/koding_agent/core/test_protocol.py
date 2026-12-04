@@ -130,3 +130,32 @@ def test_parse_elements(text: str, expected: list[tuple[str, str]]) -> None:
 def test_parse_action(text: str, expected: dict[str, list[str]]) -> None:
     """One action type per turn; mixing or an unknown reply is an error."""
     assert parse_action(text) == expected
+
+
+def test_parse_action_two_action_blocks_is_an_error() -> None:
+    """A reply holds exactly one <action>; a second block is an error, not a merged command."""
+    result = parse_action(
+        "<action><bash>echo a</bash></action>\n<action><bash>echo b</bash></action>"
+    )
+    assert set(result) == {"error"}
+    (message,) = result["error"]
+    assert isinstance(message, str) and message
+    assert "only one action" in message.lower()
+
+
+def test_parse_action_balanced_action_tags_in_heredoc_stay_content() -> None:
+    """Balanced <action>...</action> text inside a bash body is content, not a second action."""
+    body = "cat <<EOF\nuse <action> hi </action>\nEOF"
+    assert parse_action(f"<action><bash>{body}</bash></action>") == {"bash": [body]}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("grep -n '</action>\\|<action>' protocol.py", id="grep-both-tags"),
+        pytest.param("printf '</action>\\n<action>\\n'", id="close-then-open"),
+    ],
+)
+def test_parse_action_action_tags_in_a_command_stay_content(body: str) -> None:
+    """Action tags mentioned in a command, in any order, do not start a second block."""
+    assert parse_action(f"<action><bash>{body}</bash></action>") == {"bash": [body]}

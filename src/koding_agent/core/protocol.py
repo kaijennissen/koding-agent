@@ -8,6 +8,11 @@ MIXED_ACTIONS_ERROR = (
     "Re-issue the action with a single action type."
 )
 
+MULTIPLE_ACTIONS_ERROR = (
+    "Invalid action: a reply may contain only one action block. Put every "
+    "<bash>, <exit> or <skill> tag inside a single <action>...</action>."
+)
+
 _ACTION_TAGS = ("bash", "exit", "skill")
 _ACTION = re.compile(r"<action>(.*)</action>", re.DOTALL)
 _OPEN = re.compile(rf"<({'|'.join(_ACTION_TAGS)})>")
@@ -15,6 +20,14 @@ _OPEN = re.compile(rf"<({'|'.join(_ACTION_TAGS)})>")
 # the end of the action. A tag mentioned inside the body (prose, a code block,
 # a heredoc) is followed by more text, so it is content, not markup.
 _ELEMENT_END = rf"(?=\s*(?:<(?:{'|'.join(_ACTION_TAGS)})>|$))"
+
+# A second block starts where an element closes, the action closes, and a new
+# action opens with an element. Like _ELEMENT_END, the full structure is what
+# counts: action tags merely mentioned inside a body (a grep pattern, a heredoc)
+# are content.
+_BLOCK_BREAK = re.compile(
+    rf"</(?:{'|'.join(_ACTION_TAGS)})>\s*</action>\s*<action>\s*<(?:{'|'.join(_ACTION_TAGS)})>"
+)
 
 
 def parse_elements(text: str) -> list[tuple[str, str]]:
@@ -45,6 +58,8 @@ def parse_action(text: str) -> dict[str, list[str]]:
     with <bash> is invalid and is reported as an error. A reply with no
     recognised tag at all is also an error, so the model can retry.
     """
+    if _BLOCK_BREAK.search(text):
+        return {"error": [MULTIPLE_ACTIONS_ERROR]}
     elements = parse_elements(text)
     exit_bodies = [body for tag, body in elements if tag == "exit"]
     bash_bodies = [body for tag, body in elements if tag == "bash"]
