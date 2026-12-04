@@ -85,7 +85,7 @@ async def run_agent(
                 ]
             )
         if "bash" in action:
-            # One or more commands, executed in turn; every result is fed
+            # One or more commands, run concurrently; every result is fed
             # back together in a single observation message.
             bash_calls = [BashCall(id=create_uuid(), cmd=cmd) for cmd in action["bash"]]
             bash_fn = partial(run_bash_tool, timeout=command_timeout)
