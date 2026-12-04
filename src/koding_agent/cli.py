@@ -197,7 +197,10 @@ async def run_plain(
 
         messages = start_session()
         while True:
-            prompt = input(prompt_text())
+            try:
+                prompt = input(prompt_text())
+            except EOFError:
+                return
             if prompt == "exit":
                 return
             match parse_slash(prompt.strip()):

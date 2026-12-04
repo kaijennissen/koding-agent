@@ -291,3 +291,23 @@ class TestPlainSlashCommands:
 
         assert len(provider.calls) == 1
         assert provider.calls[0][-1]["content"] == "/etc/hosts is missing"
+
+    async def test_eof_at_the_prompt_leaves_the_repl_cleanly(
+        self, monkeypatch: pytest.MonkeyPatch, provider: RecordingProvider
+    ) -> None:
+        """Ctrl-D / closed stdin ends the REPL like `exit`, without a traceback."""
+
+        def eof(_prompt: str = "") -> str:
+            raise EOFError
+
+        monkeypatch.setattr("builtins.input", eof)
+
+        await run_plain(
+            cfg=ProviderConfig(provider="ollama", model=None),
+            max_turns=5,
+            command_timeout=1.0,
+            skills=SkillLibrary({}),
+            context=None,
+        )
+
+        assert provider.calls == []
