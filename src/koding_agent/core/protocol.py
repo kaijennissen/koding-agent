@@ -8,8 +8,14 @@ MIXED_ACTIONS_ERROR = (
     "Re-issue the action with a single action type."
 )
 
+MULTIPLE_ACTIONS_ERROR = (
+    "Invalid action: a reply may contain only one action block. Put every "
+    "<bash>, <exit> or <skill> tag inside a single <action>...</action>."
+)
+
 _ACTION_TAGS = ("bash", "exit", "skill")
 _ACTION = re.compile(r"<action>(.*)</action>", re.DOTALL)
+_ACTION_TAG = re.compile(r"</?action>")
 _OPEN = re.compile(rf"<({'|'.join(_ACTION_TAGS)})>")
 # An element only ends at a closing tag that is followed by the next element or
 # the end of the action. A tag mentioned inside the body (prose, a code block,
@@ -37,6 +43,24 @@ def parse_elements(text: str) -> list[tuple[str, str]]:
     return elements
 
 
+def _has_multiple_action_blocks(text: str) -> bool:
+    """Whether a second top-level <action> starts after a first one has closed.
+
+    Balanced action tags nested inside a body (a heredoc, say) stay content.
+    """
+    depth = 0
+    closed = False
+    for tag in _ACTION_TAG.finditer(text):
+        if tag.group() == "<action>":
+            if depth == 0 and closed:
+                return True
+            depth += 1
+        elif depth:
+            depth -= 1
+            closed = closed or depth == 0
+    return False
+
+
 def parse_action(text: str) -> dict[str, list[str]]:
     """Read the model's reply and return the action(s) it asked for.
 
@@ -45,6 +69,8 @@ def parse_action(text: str) -> dict[str, list[str]]:
     with <bash> is invalid and is reported as an error. A reply with no
     recognised tag at all is also an error, so the model can retry.
     """
+    if _has_multiple_action_blocks(text):
+        return {"error": [MULTIPLE_ACTIONS_ERROR]}
     elements = parse_elements(text)
     exit_bodies = [body for tag, body in elements if tag == "exit"]
     bash_bodies = [body for tag, body in elements if tag == "bash"]
