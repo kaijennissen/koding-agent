@@ -54,8 +54,10 @@ def format_bash_result(result: BashResult) -> str:
     if result.timed_out:
         return (
             f"Command `{result.cmd}` was killed because it hit the time limit. "
-            "It did not finish, so its result and side effects are unknown, "
-            "and any output it produced was discarded."
+            "It did not finish, so its result and side effects are unknown.\n"
+            "Output before it was killed:\n"
+            f'stdout: "{truncate(result.stdout)}"\n'
+            f'stderr: "{truncate(result.stderr)}"'
         )
     return (
         f"Command `{result.cmd}` finished with exit code {result.returncode}.\n"
@@ -80,21 +82,36 @@ async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
     )
     proc_id = proc.pid
 
+    stdout = bytearray()
+    stderr = bytearray()
+    readers = [
+        asyncio.create_task(_drain(proc.stdout, stdout)),
+        asyncio.create_task(_drain(proc.stderr, stderr)),
+    ]
+    timed_out = False
+
     try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        return BashResult.completed(
-            cmd=tool.cmd,
-            stdout=stdout.decode(errors="replace"),
-            stderr=stderr.decode(errors="replace"),
-            returncode=proc.returncode,
-        )
-
+        await asyncio.wait_for(proc.wait(), timeout=timeout)
     except TimeoutError:
-        return BashResult.timeout(tool.cmd)
-
+        timed_out = True
     finally:
         try:
             os.killpg(proc_id, signal.SIGKILL)
         except ProcessLookupError:
             pass
         await proc.wait()
+        await asyncio.gather(*readers)
+
+    out = stdout.decode(errors="replace")
+    err = stderr.decode(errors="replace")
+    if timed_out:
+        return BashResult.timeout(tool.cmd, out, err)
+    return BashResult.completed(tool.cmd, out, err, proc.returncode)
+
+
+async def _drain(stream: asyncio.StreamReader | None, buffer: bytearray) -> None:
+    """Append everything `stream` yields to `buffer` until EOF."""
+    if stream is None:
+        return
+    while chunk := await stream.read(65536):
+        buffer.extend(chunk)

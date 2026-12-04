@@ -41,6 +41,14 @@ async def test_run_bash_tool_times_out() -> None:
     assert time.monotonic() - start < 1
 
 
+async def test_run_bash_tool_timeout_keeps_partial_output() -> None:
+    """Output printed before the kill is the best clue to why a command hung."""
+    result = await run_bash_tool(bash("echo partial; sleep 5"), timeout=0.2)
+
+    assert result.timed_out
+    assert "partial" in result.stdout
+
+
 async def test_run_bash_tool_timeout_kills_child_processes(tmp_path: Path) -> None:
     """Killing only the shell would leave its children running unseen."""
     marker = tmp_path / "marker"
@@ -70,16 +78,16 @@ async def test_run_bash_tool_timeout_kills_child_processes(tmp_path: Path) -> No
         ),
         pytest.param(
             BashResult.timeout("sleep 999", stdout="partial", stderr="oops"),
-            ["sleep 999", "time limit"],
-            ["exit code", "partial", "oops"],
-            id="timeout-hides-output",
+            ["sleep 999", "time limit", "partial", "oops"],
+            ["exit code", "discarded"],
+            id="timeout-keeps-output",
         ),
     ],
 )
 def test_format_bash_result(
     result: BashResult, present: list[str], absent: list[str]
 ) -> None:
-    """Both streams are always labelled; a timeout discards output and exit code."""
+    """Both streams are always labelled; a timeout keeps its partial output but has no exit code."""
     observation = format_bash_result(result)
 
     for part in present:
