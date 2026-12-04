@@ -46,6 +46,14 @@ def positive_int(value: str) -> int:
     return n
 
 
+def positive_float(value: str) -> float:
+    """argparse type: a float greater than zero."""
+    x = float(value)
+    if x <= 0:
+        raise argparse.ArgumentTypeError(f"must be > 0, got {x}")
+    return x
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         "koding-agent",
@@ -73,12 +81,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="model to use (default: the provider's own; required for openrouter and openai)",
     )
     parser.add_argument(
-        "-t", "--max-turns", default=DEFAULT_MAX_TURNS, type=int, help="max turns"
+        "-t",
+        "--max-turns",
+        default=DEFAULT_MAX_TURNS,
+        type=positive_int,
+        help="max turns",
     )
     parser.add_argument(
         "--command-timeout",
         default=DEFAULT_COMMAND_TIMEOUT,
-        type=float,
+        type=positive_float,
         help="seconds a bash command may run before it is killed (default: %(default)s)",
     )
     parser.add_argument(
