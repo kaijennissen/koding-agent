@@ -147,3 +147,15 @@ def test_parse_action_balanced_action_tags_in_heredoc_stay_content() -> None:
     """Balanced <action>...</action> text inside a bash body is content, not a second action."""
     body = "cat <<EOF\nuse <action> hi </action>\nEOF"
     assert parse_action(f"<action><bash>{body}</bash></action>") == {"bash": [body]}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("grep -n '</action>\\|<action>' protocol.py", id="grep-both-tags"),
+        pytest.param("printf '</action>\\n<action>\\n'", id="close-then-open"),
+    ],
+)
+def test_parse_action_action_tags_in_a_command_stay_content(body: str) -> None:
+    """Action tags mentioned in a command, in any order, do not start a second block."""
+    assert parse_action(f"<action><bash>{body}</bash></action>") == {"bash": [body]}

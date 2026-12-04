@@ -15,12 +15,19 @@ MULTIPLE_ACTIONS_ERROR = (
 
 _ACTION_TAGS = ("bash", "exit", "skill")
 _ACTION = re.compile(r"<action>(.*)</action>", re.DOTALL)
-_ACTION_TAG = re.compile(r"</?action>")
 _OPEN = re.compile(rf"<({'|'.join(_ACTION_TAGS)})>")
 # An element only ends at a closing tag that is followed by the next element or
 # the end of the action. A tag mentioned inside the body (prose, a code block,
 # a heredoc) is followed by more text, so it is content, not markup.
 _ELEMENT_END = rf"(?=\s*(?:<(?:{'|'.join(_ACTION_TAGS)})>|$))"
+
+# A second block starts where an element closes, the action closes, and a new
+# action opens with an element. Like _ELEMENT_END, the full structure is what
+# counts: action tags merely mentioned inside a body (a grep pattern, a heredoc)
+# are content.
+_BLOCK_BREAK = re.compile(
+    rf"</(?:{'|'.join(_ACTION_TAGS)})>\s*</action>\s*<action>\s*<(?:{'|'.join(_ACTION_TAGS)})>"
+)
 
 
 def parse_elements(text: str) -> list[tuple[str, str]]:
@@ -43,24 +50,6 @@ def parse_elements(text: str) -> list[tuple[str, str]]:
     return elements
 
 
-def _has_multiple_action_blocks(text: str) -> bool:
-    """Whether a second top-level <action> starts after a first one has closed.
-
-    Balanced action tags nested inside a body (a heredoc, say) stay content.
-    """
-    depth = 0
-    closed = False
-    for tag in _ACTION_TAG.finditer(text):
-        if tag.group() == "<action>":
-            if depth == 0 and closed:
-                return True
-            depth += 1
-        elif depth:
-            depth -= 1
-            closed = closed or depth == 0
-    return False
-
-
 def parse_action(text: str) -> dict[str, list[str]]:
     """Read the model's reply and return the action(s) it asked for.
 
@@ -69,7 +58,7 @@ def parse_action(text: str) -> dict[str, list[str]]:
     with <bash> is invalid and is reported as an error. A reply with no
     recognised tag at all is also an error, so the model can retry.
     """
-    if _has_multiple_action_blocks(text):
+    if _BLOCK_BREAK.search(text):
         return {"error": [MULTIPLE_ACTIONS_ERROR]}
     elements = parse_elements(text)
     exit_bodies = [body for tag, body in elements if tag == "exit"]
