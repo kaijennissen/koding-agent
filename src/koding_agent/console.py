@@ -19,7 +19,7 @@ YELLOW = rgb("#FFCC00")
 def print_event(event: Event) -> None:
     match event:
         case TurnStart(turn=turn, max_turns=max_turns):
-            print(f"{GREY}Turn: {turn}/{max_turns}{RESET}")
+            print(f"{GREY}Turn: {turn + 1}/{max_turns}{RESET}")
         case ToolStart(tool=tool):
             print(f"{YELLOW}running: {tool.display}{RESET}")
         case ToolEnd(tool=tool, result=result) if result.status == "ok":
