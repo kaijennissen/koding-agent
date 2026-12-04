@@ -8,6 +8,8 @@ from typing import ClassVar, Literal, Self
 
 from koding_agent.core.limits import MAX_OUTPUT_CHARS
 
+KILL_GRACE = 1.0  # seconds to collect output after the kill
+
 
 @dataclass(frozen=True)
 class BashResult:
@@ -99,8 +101,13 @@ async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
             os.killpg(proc_id, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        await proc.wait()
-        await asyncio.gather(*readers)
+        # A child that left the process group (setsid, a daemon) can keep the
+        # pipes open; collect what arrived, but never wait for it to exit.
+        _, pending = await asyncio.wait(
+            [*readers, asyncio.ensure_future(proc.wait())], timeout=KILL_GRACE
+        )
+        for task in pending:
+            task.cancel()
 
     out = stdout.decode(errors="replace")
     err = stderr.decode(errors="replace")

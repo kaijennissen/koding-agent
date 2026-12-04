@@ -8,7 +8,12 @@ import pytest
 
 from koding_agent.core import BashCall, BashResult
 from koding_agent.core.limits import MAX_OUTPUT_CHARS
-from koding_agent.core.tools.bash import format_bash_result, run_bash_tool, truncate
+from koding_agent.core.tools.bash import (
+    KILL_GRACE,
+    format_bash_result,
+    run_bash_tool,
+    truncate,
+)
 
 
 def bash(cmd: str) -> BashCall:
@@ -47,6 +52,16 @@ async def test_run_bash_tool_timeout_keeps_partial_output() -> None:
 
     assert result.timed_out
     assert "partial" in result.stdout
+
+
+async def test_run_bash_tool_timeout_holds_when_a_child_keeps_the_pipe_open() -> None:
+    """A child outside the process group must not stretch the time limit."""
+    start = time.monotonic()
+    result = await run_bash_tool(bash("setsid sleep 3 & echo hi; sleep 3"), timeout=0.2)
+
+    assert time.monotonic() - start < 0.2 + KILL_GRACE + 0.5
+    assert result.timed_out
+    assert "hi" in result.stdout
 
 
 async def test_run_bash_tool_timeout_kills_child_processes(tmp_path: Path) -> None:
