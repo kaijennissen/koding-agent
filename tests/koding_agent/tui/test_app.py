@@ -32,6 +32,7 @@ from koding_agent.core import (
     ToolStart,
     TurnStart,
 )
+from koding_agent.core.events import run_tool
 from koding_agent.tui.app import (
     NO_SELECTION,
     AgentApp,
@@ -398,6 +399,17 @@ class TestCoreEvents:
         app.forward_event(TurnStart(0, 5))
         await pilot.pause()
         assert status_line(app) == "Working… turn 1/5"
+
+    async def test_a_raising_tool_ends_its_row_as_failed(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        async def boom(_: BashCall) -> BashResult:
+            raise RuntimeError("disk full")
+
+        with pytest.raises(RuntimeError, match="disk full"):
+            await run_tool(LS, boom, app.forward_event)
+        await pilot.pause()
+        assert row_for(app, LS.id).status == "failed"
 
 
 # --- running turns -------------------------------------------------------
