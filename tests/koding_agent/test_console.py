@@ -24,7 +24,8 @@ PDF = SkillCall(id="2", name="pdf")
 @pytest.mark.parametrize(
     "event,line",
     [
-        pytest.param(TurnStart(0, 5), f"{GREY}Turn: 0/5", id="turn"),
+        pytest.param(TurnStart(0, 5), f"{GREY}Turn: 1/5", id="turn"),
+        pytest.param(TurnStart(2, 5), f"{GREY}Turn: 3/5", id="turn-offset"),
         pytest.param(ToolStart(LS), f"{YELLOW}running: Bash: ls", id="start"),
         pytest.param(ToolEnd(LS, ok("ls")), f"{GREEN}success: Bash: ls", id="exit-0"),
         pytest.param(
