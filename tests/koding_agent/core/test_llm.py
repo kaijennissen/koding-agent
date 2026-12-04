@@ -9,11 +9,15 @@ from koding_agent.core import LlmReply, Usage
 
 @pytest.mark.parametrize(
     ("field", "expected"),
-    [("text", "hi"), ("tool_calls", ()), ("usage", None)],
-    ids=["text", "tool_calls-empty", "usage-none"],
+    [("text", "hi"), ("usage", None)],
+    ids=["text", "usage-none"],
 )
 def test_reply_defaults(field: str, expected: object) -> None:
     assert getattr(LlmReply(text="hi"), field) == expected
+
+
+def test_reply_fields_are_text_and_usage() -> None:
+    assert [f.name for f in dataclasses.fields(LlmReply)] == ["text", "usage"]
 
 
 @pytest.mark.parametrize(
@@ -32,8 +36,8 @@ def test_reply_carries_usage(prompt_tokens: int, completion_tokens: int) -> None
 
 @pytest.mark.parametrize(
     ("field", "new_value"),
-    [("text", "changed"), ("tool_calls", ("call",)), ("usage", Usage(1, 1))],
-    ids=["text", "tool_calls", "usage"],
+    [("text", "changed"), ("usage", Usage(1, 1))],
+    ids=["text", "usage"],
 )
 def test_reply_is_frozen(field: str, new_value: object) -> None:
     reply = LlmReply(text="hi")
