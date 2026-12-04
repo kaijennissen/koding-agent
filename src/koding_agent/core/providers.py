@@ -174,7 +174,7 @@ class OpenAIPreset:
 
 OPENAI_PRESETS: dict[str, OpenAIPreset] = {
     "openai": OpenAIPreset("https://api.openai.com/v1", "OPENAI_API_KEY"),
-    "openrouter": OpenAIPreset("https://eu.openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "openrouter": OpenAIPreset("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
 }
 
 
