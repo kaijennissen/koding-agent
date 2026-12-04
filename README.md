@@ -164,6 +164,8 @@ git -C "$WORKSPACE" diff
 
 Notes:
 
+- `make copy`, `make build` and `make run` wrap the steps above (`make run
+  PROVIDER=openrouter MODEL=... ARGS="-p '...'"`).
 - Omit `--prompt` for the TUI (keep `-it`), add `--plain` for the REPL, or omit the
   trailing command for a shell inside the same container.
 - The image has Python, `uv`, Node.js (for pyright), `git`, `curl`, `jq` and `vim`.
