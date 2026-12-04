@@ -76,11 +76,12 @@ The TUI needs an interactive terminal on stdin and stdout. Without one (pipe, cr
 | --- | --- |
 | `-t/--max-turns N` | turn budget for a run (all modes) |
 | `--command-timeout S` | timeout per shell command (default 120) |
-| `--provider {ollama,openrouter}` | model backend (default `ollama`) |
-| `-m/--model` | model name (Ollama has a default; OpenRouter requires one) |
+| `--provider {ollama,openai,openrouter}` | model backend (default `ollama`) |
+| `-m/--model` | model name (Ollama has a default; OpenAI-compatible providers require one) |
 | `--base-url` | provider endpoint |
 | `--timeout S` | seconds per model request (default 120) |
-| `--no-context` | do not load `AGENTS.md` project context |
+| `--api-key-env NAME` | environment variable holding the API key |
+| `-nc/--no-context` | do not load `AGENTS.md` project context |
 | `--skills-dir DIR`, `--no-skills` | load skills from a directory, or none |
 
 Run `koding-agent --help` for the full list. Combining `-p`, `--plain` and a
@@ -118,7 +119,8 @@ defaults. All modes work with every provider.
 | Provider | Default model | Key | Endpoint |
 | --- | --- | --- | --- |
 | `ollama` (default) | `qwen3.8:27b-mlx` | none | `--base-url`, then `$OLLAMA_HOST`, then `http://localhost:11434` |
-| `openrouter` | none, `--model` required | `OPENROUTER_API_KEY` (or `--api-key-env`) | OpenRouter API |
+| `openai` | none, `--model` required | `OPENAI_API_KEY` (or `--api-key-env`) | `https://api.openai.com/v1` |
+| `openrouter` | none, `--model` required | `OPENROUTER_API_KEY` (or `--api-key-env`) | `https://eu.openrouter.ai/api/v1` |
 
 ```sh
 uv run koding-agent --model <other-model> --plain
@@ -235,6 +237,8 @@ The project grew in steps, and the repository records them:
   (`001`), the async loop (`003`) and the Textual TUI (`004`).
 - [`docs/event-flow.md`](docs/event-flow.md) describes how events move from the loop
   to the front ends.
+- [`docs/notes-new-session.md`](docs/notes-new-session.md) walks through the `/new`
+  session flow and why the reset runs after the cancelled turn's events.
 - Most features, including parallel tool calls, were implemented by the agent working
   on its own repository, with a human reviewing the diffs.
 
