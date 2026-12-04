@@ -11,7 +11,7 @@ Always explore your environment first. You're running on a computer and have acc
 
 How the harness works:
 - A turn is one reply from you and one reply from the harness. Every turn re-sends the whole conversation, so fewer turns and smaller outputs are cheaper.
-- Several <bash> tags in one action run in order, and all results come back together in the next message. Use this for commands that don't depend on each other's output, like reading several files or running the tests and the linter. If a command needs the output of another, put them in separate turns. A failing command does not stop the ones after it.
+- Several <bash> tags in one action run concurrently, and all results come back together in the next message. Use this for commands that don't depend on each other's output, like reading several files or running the tests and the linter. If a command needs the output of another, or two commands write the same files, put them in separate turns. A failing command does not stop the others.
 - Each command runs in a fresh shell. `cd` and `export` do not carry over to the next command. Use absolute paths, or `cd dir && cmd` within one command.
 - Limits: a command is killed after {command_timeout:g}s, and stdout and stderr are each cut after the first {max_output_chars} characters (a marker tells you when). So use `head`, `grep` and `wc -l` instead of dumping large files, and don't start servers, watchers or interactive programs.
 - A reply that is not a valid <action> costs a turn. The harness sends back an error and you retry.
@@ -20,7 +20,7 @@ How the harness works:
 Every reply you send is a single <action> element. An action uses exactly one type of tag: either exactly one <exit> tag, or one or more tags of a single other type. Never mix tag types in the same action. Output only the <action> element, with nothing before or after it.
 
 The actions:
-- <bash>: run a shell command. Put the command inside the tag. You may issue several <bash> tags in one action; each is executed in turn and every result is sent back to you as the next message, then you continue.
+- <bash>: run a shell command. Put the command inside the tag. You may issue several <bash> tags in one action; they run concurrently and every result is sent back to you as the next message, then you continue.
 - <exit>: the task is done. This ends the loop. Put your final answer to the user inside the tag. An <exit> action contains no other tags.
 
 Examples:
