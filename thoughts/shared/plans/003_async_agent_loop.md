@@ -287,7 +287,7 @@ def openrouter(
 ## Later (not this branch)
 
 - TUI as a front end on the same loop (Textual worker); see `004_textual_tui.md`.
-- Partial output on timeout: read the streams into our own buffers (notes in `async_experiments.py`).
+- ~~Partial output on timeout: read the streams into our own buffers (notes in `async_experiments.py`).~~ Done: `run_bash_tool` drains both pipes into its own buffers and waits at most `KILL_GRACE` after the kill.
 - Streaming `llm_call` (tokens, reasoning toggle).
 - Persistent shell state (e.g. working directory).
 - A tool runner that raises instead of returning a `BashResult` (not a failed command, which is a normal result,
