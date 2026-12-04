@@ -44,6 +44,9 @@ from koding_agent.core import (
 from koding_agent.core import (
     Message as ChatMessage,
 )
+from koding_agent.core import (
+    ToolFailed as ToolFailedEvent,
+)
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
 
@@ -195,6 +198,12 @@ class ToolAborted(Message):
         self.tool = tool
 
 
+class ToolFailed(Message):
+    def __init__(self, tool: ToolCall) -> None:
+        super().__init__()
+        self.tool = tool
+
+
 class TurnStarted(Message):
     def __init__(self, turn: int, max_turns: int) -> None:
         super().__init__()
@@ -318,6 +327,8 @@ class AgentApp(App[None]):
                 self.post_message(ToolFinished(tool, result))
             case ToolCancelled(tool):
                 self.post_message(ToolAborted(tool))
+            case ToolFailedEvent(tool):
+                self.post_message(ToolFailed(tool))
             case TurnStart(turn, max_turns):
                 self.post_message(TurnStarted(turn, max_turns))
             case _:
@@ -338,6 +349,11 @@ class AgentApp(App[None]):
     def on_tool_aborted(self, message: ToolAborted) -> None:
         row = self.rows[message.tool.id]
         row.set_status("cancelled")
+        self.query_one("#tools", ToolPanel).refresh_row(row)
+
+    def on_tool_failed(self, message: ToolFailed) -> None:
+        row = self.rows[message.tool.id]
+        row.set_status("failed")
         self.query_one("#tools", ToolPanel).refresh_row(row)
 
     def on_turn_started(self, message: TurnStarted) -> None:

@@ -25,12 +25,18 @@ class ToolCancelled:
 
 
 @dataclass(frozen=True)
+class ToolFailed:
+    tool: ToolCall
+    error: Exception
+
+
+@dataclass(frozen=True)
 class TurnStart:
     turn: int
     max_turns: int
 
 
-type Event = ToolStart | ToolEnd | ToolCancelled | TurnStart
+type Event = ToolStart | ToolEnd | ToolCancelled | ToolFailed | TurnStart
 type OnEvent = Callable[[Event], None]  # plain def, must return immediately
 
 
@@ -58,6 +64,9 @@ async def run_tool[C: ToolCall, R: ToolResult](
         result = await tool_fn(tool_call)
     except asyncio.CancelledError:
         emit(on_event, ToolCancelled(tool=tool_call))
+        raise
+    except Exception as error:
+        emit(on_event, ToolFailed(tool=tool_call, error=error))
         raise
     emit(on_event, ToolEnd(tool=tool_call, result=result))
     return result

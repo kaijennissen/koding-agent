@@ -7,6 +7,7 @@ from koding_agent.core import (
     Event,
     ToolCancelled,
     ToolEnd,
+    ToolFailed,
     ToolStart,
     TurnStart,
 )
@@ -28,5 +29,7 @@ def print_event(event: Event) -> None:
             print(f"{RED}failure: {tool.display}{RESET}")
         case ToolCancelled(tool=tool):
             print(f"{RED}cancelled: {tool.display}{RESET}")
+        case ToolFailed(tool=tool):
+            print(f"{RED}failure: {tool.display}{RESET}")
         case _:
             assert_never(event)
