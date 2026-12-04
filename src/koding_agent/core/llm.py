@@ -18,10 +18,9 @@ class Usage:
 
 @dataclass(frozen=True, slots=True)
 class LlmReply:
-    """One model answer. Tool calls are empty until tools arrive."""
+    """One model answer, with token counts when the provider reports them."""
 
     text: str
-    tool_calls: tuple[()] = ()
     usage: Usage | None = None
 
 

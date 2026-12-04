@@ -14,6 +14,7 @@ from koding_agent.core import (
     LlmReply,
     Message,
     ProviderConfig,
+    Usage,
     open_provider,
     providers,
 )
@@ -497,6 +498,46 @@ async def test_complete_checks_the_status_first(make: MakeProvider) -> None:
             LlmError, match=exactly("Model request failed (401): bad key")
         ):
             await make(client).complete(MESSAGES)
+
+
+@pytest.mark.parametrize(
+    ("make", "body", "expected"),
+    [
+        pytest.param(
+            make_ollama,
+            {"message": {"content": "hi"}, "prompt_eval_count": 7, "eval_count": 3},
+            Usage(prompt_tokens=7, completion_tokens=3),
+            id="ollama",
+        ),
+        pytest.param(
+            make_openai_compatible,
+            {
+                "choices": [{"message": {"content": "hi"}}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 4},
+            },
+            Usage(prompt_tokens=11, completion_tokens=4),
+            id="openai-compatible",
+        ),
+        pytest.param(
+            make_ollama, {"message": {"content": "hi"}}, None, id="ollama-no-counts"
+        ),
+        pytest.param(
+            make_openai_compatible,
+            {"choices": [{"message": {"content": "hi"}}]},
+            None,
+            id="openai-no-counts",
+        ),
+    ],
+)
+async def test_complete_reports_token_usage(
+    make: MakeProvider, body: dict[str, object], expected: Usage | None
+) -> None:
+    """Both wire formats carry token counts; a server that omits them means None."""
+    client, _ = recording_client(Response(200, json=body))
+    async with client:
+        reply = await make(client).complete(MESSAGES)
+
+    assert reply.usage == expected
 
 
 # --- the subclass check ----------------------------------------------------------

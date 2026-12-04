@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Protocol, Self, cast
 import httpx2
 from httpx2 import AsyncClient, Response
 
-from koding_agent.core.llm import LlmError, LlmReply, Message
+from koding_agent.core.llm import LlmError, LlmReply, Message, Usage
 
 
 @dataclass(kw_only=True)
@@ -139,7 +139,13 @@ class HttpProvider(ABC):
             json={"model": self.model, "stream": False, "messages": messages},
         )
         raise_for_error(response)
-        return LlmReply(text=reply_text(response, *self._REPLY_PATH))
+        return LlmReply(
+            text=reply_text(response, *self._REPLY_PATH), usage=self._usage(response)
+        )
+
+    def _usage(self, _response: Response) -> Usage | None:
+        """Token counts from the reply body, when the vendor reports them."""
+        return None
 
     async def aclose(self) -> None:
         await self.client.aclose()
@@ -161,6 +167,16 @@ class OllamaProvider(HttpProvider):
             model=cls._model(cfg),
             timeout=DEFAULT_TIMEOUT if cfg.timeout is None else cfg.timeout,
         )
+
+    def _usage(self, response: Response) -> Usage | None:
+        try:
+            data = response.json()
+            prompt, completion = data["prompt_eval_count"], data["eval_count"]
+        except ValueError, KeyError, TypeError:
+            return None
+        if not (isinstance(prompt, int) and isinstance(completion, int)):
+            return None
+        return Usage(prompt, completion)
 
 
 @dataclass(frozen=True)
@@ -200,6 +216,16 @@ class OpenAICompatibleProvider(HttpProvider):
             timeout=DEFAULT_TIMEOUT if cfg.timeout is None else cfg.timeout,
             headers={"Authorization": f"Bearer {token}"},
         )
+
+    def _usage(self, response: Response) -> Usage | None:
+        try:
+            usage = response.json()["usage"]
+            prompt, completion = usage["prompt_tokens"], usage["completion_tokens"]
+        except ValueError, KeyError, TypeError:
+            return None
+        if not (isinstance(prompt, int) and isinstance(completion, int)):
+            return None
+        return Usage(prompt, completion)
 
 
 _REGISTRY: dict[str, ProviderFactory] = {
