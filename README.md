@@ -271,3 +271,7 @@ Review the agent's diff before you commit or publish anything.
 
 Read [AGENTS.md](AGENTS.md) first. It covers the commands, conventions and the rule
 that agent runs happen only in a container.
+
+## License
+
+[MIT](LICENSE)
