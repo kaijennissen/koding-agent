@@ -630,3 +630,97 @@ class TestSlashCommands:
 
         assert [m["role"] for m in app.messages] == ["system"]
         assert texts(app, ".message") == []
+
+
+# --- shell escapes (! and !!) --------------------------------------------
+
+
+class TestShellEscape:
+    """`!cmd` runs a command and shows the model the output; `!!cmd` stays local."""
+
+    @pytest.fixture
+    def app(self, llm: LlmCall) -> AgentApp:
+        return AgentApp(llm, model=MODEL, command_timeout=0.1)
+
+    async def test_bang_shows_the_output_to_the_model(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = len(app.messages)
+
+        await submit(app, pilot, "!echo visible")
+
+        assert len(app.messages) == before + 1
+        assert app.messages[-1]["role"] == "user"
+        assert "visible" in app.messages[-1]["content"]
+
+    async def test_double_bang_runs_locally_only(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = list(app.messages)
+
+        await submit(app, pilot, "!!echo hidden")
+
+        assert app.messages == before  # the model never sees it
+        assert any("hidden" in s for s in texts(app, ".message"))
+
+    async def test_bang_does_not_call_the_model(self) -> None:
+        calls: list[list[Message]] = []
+
+        async def call(messages: list[Message]) -> LlmReply:
+            calls.append(messages)
+            return LlmReply(text=EXIT_HI)
+
+        app = AgentApp(call, model=MODEL)
+        async with app.run_test() as pilot:
+            await submit(app, pilot, "!true")
+            assert calls == []
+
+    async def test_bang_while_busy_keeps_the_typed_text(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        app.busy = True
+
+        await submit(app, pilot, "!echo hi")
+
+        assert texts(app, ".message") == []
+        assert prompt_text(app) == "!echo hi"
+
+    async def test_bang_timeout_shows_feedback(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = list(app.messages)
+
+        await submit(app, pilot, "!sleep 5")
+
+        assert any("killed" in s for s in texts(app, ".message"))
+        assert app.messages == before  # a killed command has nothing to show
+
+    @pytest.mark.parametrize(
+        "text",
+        [pytest.param("!", id="bare-bang"), pytest.param("!!", id="bare-double-bang")],
+    )
+    async def test_bare_bang_is_a_no_op(
+        self, app: AgentApp, pilot: Pilot[None], text: str
+    ) -> None:
+        await submit(app, pilot, text)
+
+        assert texts(app, ".message") == []
+        assert prompt_text(app) == text  # still typing: keep it
+
+    async def test_bang_only_counts_at_the_start(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await submit(app, pilot, "hello!")
+
+        assert texts(app, ".message.user") == ["> hello!"]
+
+    async def test_prompt_shows_shell_mode_while_typing(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        prompt = app.query_one("#prompt", PromptArea)
+
+        await pilot.press("!", "l", "s")
+        assert prompt.has_class("shell")
+
+        await pilot.press("backspace", "backspace", "backspace")
+        assert not prompt.has_class("shell")

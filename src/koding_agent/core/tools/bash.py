@@ -75,9 +75,10 @@ def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
     return f"{text[:limit]}\n[... truncated: showing {limit} of {len(text)} characters]"
 
 
-async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
+async def run_shell(cmd: str, *, timeout: float) -> BashResult:
+    """Run a shell command under a wall-clock limit; no tool machinery."""
     proc = await asyncio.create_subprocess_shell(
-        tool.cmd,
+        cmd,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,
@@ -112,8 +113,13 @@ async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
     out = stdout.decode(errors="replace")
     err = stderr.decode(errors="replace")
     if timed_out:
-        return BashResult.timeout(tool.cmd, out, err)
-    return BashResult.completed(tool.cmd, out, err, proc.returncode)
+        return BashResult.timeout(cmd, out, err)
+    return BashResult.completed(cmd, out, err, proc.returncode)
+
+
+async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
+    """Run a Bash tool call: the same shell machinery, wrapped in a tool call."""
+    return await run_shell(tool.cmd, timeout=timeout)
 
 
 async def _drain(stream: asyncio.StreamReader | None, buffer: bytearray) -> None:
