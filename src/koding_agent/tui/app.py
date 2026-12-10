@@ -40,6 +40,7 @@ from koding_agent.core import (
     TurnStart,
     initial_messages,
     run_agent,
+    run_shell,
 )
 from koding_agent.core import (
     Message as ChatMessage,
@@ -223,6 +224,7 @@ class AgentApp(App[None]):
     #tools.collapsed { display: none; }
     #status { height: 1; padding: 0 1; color: $text-muted; }
     #prompt { height: auto; min-height: 3; max-height: 10; }
+    #prompt.shell { border: round $warning; }
     .message { margin: 1 0 0 0; }
     .message.user { background: $boost; padding: 0 1; }
     .message.error { color: $error; }
@@ -354,11 +356,34 @@ class AgentApp(App[None]):
         await conversation.mount(Static(text, classes=f"message {role}", markup=False))
         conversation.scroll_end(animate=False)
 
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        """Recolour the prompt while typing: a leading `!` arms shell mode."""
+        if event.text_area.id != "prompt":
+            return
+        prompt = self.query_one("#prompt", PromptArea)
+        prompt.remove_class("shell")
+        if event.text_area.text.lstrip().startswith("!"):
+            prompt.add_class("shell")
+
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()
         prompt = self.query_one("#prompt", PromptArea)
         if not text:
             prompt.clear()
+            return
+        if text.startswith("!"):
+            if self.busy:
+                self.notify("Agent is busy…", severity="warning")  # keep the typed text
+                return
+            visible = not text.startswith("!!")
+            cmd = text.removeprefix("!").removeprefix("!")
+            if not cmd.strip():
+                self.notify("Nothing to run yet…", severity="warning")  # still typing
+                return
+            prompt.clear()
+            self.run_worker(
+                self.run_shell_escape(cmd, visible), group="shell", exclusive=False
+            )
             return
         match parse_slash(text):
             case None:
@@ -375,6 +400,30 @@ class AgentApp(App[None]):
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
+
+    async def run_shell_escape(self, cmd: str, visible: bool) -> None:
+        """Run a user command and show its output; the model sees it iff `visible`."""
+        result = await run_shell(cmd, timeout=self.command_timeout)
+        if result.timed_out:
+            await self.add_message(
+                f"Command `{cmd}` was killed after {self.command_timeout:g}s.", "error"
+            )
+            return  # the command never finished: nothing to show the model
+        shown = result.stdout
+        if result.stderr:
+            shown += f"stderr: {result.stderr}"
+        if result.returncode:
+            shown += f"exit code: {result.returncode}"
+        if not shown:
+            shown = f"(no output, exit {result.returncode})"
+        await self.add_message(shown, "assistant")
+        if visible:
+            self.messages.append(
+                {
+                    "role": "user",
+                    "content": f"I ran `{cmd}` in the shell; output:\n{shown}",
+                }
+            )
 
     async def run_command(self, name: str) -> None:
         """Run the slash command `name` (as typed; aliases are resolved here)."""

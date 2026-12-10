@@ -20,7 +20,7 @@ from koding_agent.core.loop import OutOfTurns, run_agent
 from koding_agent.core.prompts import build_system_prompt, initial_messages
 from koding_agent.core.providers import ProviderConfig, open_provider, provider_names
 from koding_agent.core.tools import ToolCall, ToolResult
-from koding_agent.core.tools.bash import BashCall, BashResult
+from koding_agent.core.tools.bash import BashCall, BashResult, run_shell
 from koding_agent.core.tools.skills import (
     Skill,
     SkillCall,
@@ -61,4 +61,5 @@ __all__ = [
     "open_provider",
     "provider_names",
     "run_agent",
+    "run_shell",
 ]

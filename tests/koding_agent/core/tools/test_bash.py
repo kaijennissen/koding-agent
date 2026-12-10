@@ -12,6 +12,7 @@ from koding_agent.core.tools.bash import (
     KILL_GRACE,
     format_bash_result,
     run_bash_tool,
+    run_shell,
     truncate,
 )
 
@@ -145,3 +146,17 @@ def test_format_bash_result_truncates_each_stream() -> None:
 )
 def test_bash_result_status(result: BashResult, status: str) -> None:
     assert result.status == status
+
+
+async def test_run_shell_is_run_bash_tool_without_the_wrapper() -> None:
+    result = await run_shell("echo out; echo err >&2; exit 3", timeout=5)
+
+    assert result == BashResult.completed(
+        "echo out; echo err >&2; exit 3", "out\n", "err\n", 3
+    )
+
+
+async def test_run_shell_times_out() -> None:
+    result = await run_shell("sleep 5", timeout=0.1)
+
+    assert result == BashResult.timeout("sleep 5")
