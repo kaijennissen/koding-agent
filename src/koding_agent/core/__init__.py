@@ -11,6 +11,7 @@ from koding_agent.core.events import (
     OnEvent,
     ToolCancelled,
     ToolEnd,
+    ToolFailed,
     ToolStart,
     TurnStart,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "ToolCall",
     "ToolCancelled",
     "ToolEnd",
+    "ToolFailed",
     "ToolResult",
     "ToolStart",
     "TurnStart",

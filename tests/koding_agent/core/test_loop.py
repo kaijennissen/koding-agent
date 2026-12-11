@@ -18,6 +18,7 @@ from koding_agent.core import (
     SkillResult,
     ToolCancelled,
     ToolEnd,
+    ToolFailed,
     ToolStart,
     TurnStart,
     build_system_prompt,
@@ -56,6 +57,8 @@ def tool_log(events: list[Event]) -> list[tuple[str, str]]:
                 log.append(("end", call.subject))
             case ToolCancelled(call):
                 log.append(("cancelled", call.subject))
+            case ToolFailed():
+                pass
             case TurnStart():
                 pass
     return log

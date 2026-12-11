@@ -86,3 +86,20 @@ class TestRunTool:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert events == [ToolStart(call), ToolCancelled(call)]
+
+    async def test_reports_failure_when_the_tool_raises(
+        self, call: BashCall, events: list[Event]
+    ) -> None:
+        """A tool that blows up still ends its row, and the error propagates."""
+        error = RuntimeError("disk full")
+
+        async def boom(_: BashCall) -> BashResult:
+            raise error
+
+        with pytest.raises(RuntimeError, match="disk full"):
+            await run_tool(call, boom, events.append)
+
+        assert events[0] == ToolStart(call)
+        assert [type(e).__name__ for e in events] == ["ToolStart", "ToolFailed"]
+        assert getattr(events[-1], "tool", None) == call
+        assert getattr(events[-1], "error", None) is error
