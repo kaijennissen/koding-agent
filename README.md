@@ -109,7 +109,8 @@ The loop is bounded so a runaway turn can't run forever or flood the context:
 - truncated output (first 2000 characters of stdout and of stderr).
 
 Project context comes from an `AGENTS.md` in the working directory, and skills come
-from `.agents/skills/`.
+from `.agents/skills/`. A skill whose frontmatter sets `disable-model-invocation: true`
+is loaded but not advertised to the model.
 
 ## Providers
 
