@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Koding Agent is a small, transparent coding agent built around an act, observe, decide loop.">
+    <meta name="theme-color" content="#090a0c">
+    <title>Koding Agent — a coding agent built from scratch</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+    <header class="nav shell">
+      <a class="brand" href="#" aria-label="Koding Agent home">
+        <img src="assets/headline-dark.svg" alt="Koding Agent">
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#quick-start">Quick start</a>
+        <a class="nav-cta" href="https://github.com/kaijennissen/koding-agent">
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero shell">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> Open source · Python · MIT</p>
+          <h1>Small by design.<br><span>Serious about code.</span></h1>
+          <p class="lede">
+            A coding agent you can read, understand, and change. One model, one tool,
+            and a tight action loop—running locally with Ollama or through OpenRouter.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#quick-start">Get started <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="https://github.com/kaijennissen/koding-agent">Explore the source <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="safety-note">
+            <strong>Run it in a container.</strong> The agent executes model-written shell
+            commands without filtering.
+          </p>
+        </div>
+
+        <div class="hero-terminal" aria-label="Koding Agent terminal preview">
+          <div class="terminal-bar">
+            <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>koding-agent · local session</span>
+            <span class="terminal-ready">ready</span>
+          </div>
+          <div class="terminal-body">
+            <p><span class="prompt">you</span> fix the failing test</p>
+            <p class="tool-line"><span class="tool-icon">⌁</span> <span>bash</span> <code>uv run pytest -q</code></p>
+            <p class="output">...</p>
+            <p class="output muted">1 failed, 42 passed in 1.2s</p>
+            <p class="thought"><span>agent</span> Reproduced. Inspecting the timeout path.</p>
+            <p class="tool-line"><span class="tool-icon blue">⌁</span> <span>bash</span> <code>sed -n '1,220p' src/...</code></p>
+            <p class="output success">✓ patch applied · tests passing</p>
+            <div class="cursor-line"><span class="prompt">you</span> <i></i></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proof shell" aria-label="Project highlights">
+        <div><strong>3</strong><span>interfaces</span></div>
+        <div><strong>1</strong><span>clear action loop</span></div>
+        <div><strong>0</strong><span>hidden agent magic</span></div>
+        <div><strong>MIT</strong><span>open source</span></div>
+      </section>
+
+      <section class="loop-section" id="how-it-works">
+        <div class="shell">
+          <div class="section-heading">
+            <p class="eyebrow">The whole idea</p>
+            <h2>Act. Observe. Decide.</h2>
+            <p>
+              The model returns shell actions or a final answer. The agent runs the
+              commands, returns their output, and repeats until the task is done.
+            </p>
+          </div>
+          <div class="loop-grid">
+            <article>
+              <span class="step">01</span>
+              <h3>Act</h3>
+              <p>The model responds with a focused batch of shell commands.</p>
+              <pre><code>&lt;action&gt;
+  &lt;bash&gt;pytest -q&lt;/bash&gt;
+&lt;/action&gt;</code></pre>
+            </article>
+            <article>
+              <span class="step">02</span>
+              <h3>Observe</h3>
+              <p>Output comes back with clear limits and visible tool lifecycle events.</p>
+              <div class="result-box">
+                <span class="check">✓</span>
+                <code>exit 1 · 2.4s</code>
+                <span class="bar"><i></i></span>
+              </div>
+            </article>
+            <article>
+              <span class="step">03</span>
+              <h3>Decide</h3>
+              <p>Continue with more evidence, or return a concise final result.</p>
+              <div class="decision">
+                <span>inspect</span>
+                <span class="decision-line"></span>
+                <span>patch</span>
+                <span class="decision-line"></span>
+                <span class="done">done</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="interface-section shell">
+        <div class="interface-copy">
+          <p class="eyebrow">Three ways in</p>
+          <h2>Use the terminal<br>that fits the job.</h2>
+          <ul class="mode-list">
+            <li><span>01</span><div><strong>TUI</strong><p>Interactive conversations and live tool calls, side by side.</p></div></li>
+            <li><span>02</span><div><strong>Headless</strong><p>Run once with <code>-p</code> for scripts and CI.</p></div></li>
+            <li><span>03</span><div><strong>Plain</strong><p>A simple line-based REPL for low-friction sessions.</p></div></li>
+          </ul>
+        </div>
+        <figure class="screenshot">
+          <img src="assets/startup-banner.png" alt="Koding Agent terminal interface showing a conversation and running tools">
+          <figcaption><span class="status-dot"></span> Live tool state, not a black box.</figcaption>
+        </figure>
+      </section>
+
+      <section class="quick-start" id="quick-start">
+        <div class="shell quick-grid">
+          <div>
+            <p class="eyebrow">Quick start</p>
+            <h2>From source<br>to first task.</h2>
+            <p>Clone the repository, sync with uv, and start with a small, bounded run.</p>
+          </div>
+          <div class="command-card">
+            <div class="command-heading">
+              <span>terminal</span>
+              <button class="copy-button" type="button" data-copy="git clone https://github.com/kaijennissen/koding-agent && cd koding-agent
+uv sync
+uv run koding-agent -p &quot;list the files in this repo&quot; -t 10">Copy</button>
+            </div>
+            <pre><code><span class="command-comment"># Clone and set up</span>
+git clone https://github.com/kaijennissen/koding-agent
+cd koding-agent
+uv sync
+
+<span class="command-comment"># Run one bounded task</span>
+uv run koding-agent -p "list the files in this repo" -t 10</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta shell">
+        <div>
+          <p class="eyebrow">Under the hood, in the open</p>
+          <h2>Build a mental model.<br>Then build your own.</h2>
+        </div>
+        <a class="button primary" href="https://github.com/kaijennissen/koding-agent">View on GitHub <span aria-hidden="true">↗</span></a>
+      </section>
+    </main>
+
+    <footer class="shell">
+      <img src="assets/headline-dark.svg" alt="Koding Agent">
+      <p>A learning project that can already do real work.</p>
+      <div>
+        <a href="https://github.com/kaijennissen/koding-agent">GitHub</a>
+        <a href="https://github.com/kaijennissen/koding-agent/blob/main/LICENSE">MIT License</a>
+      </div>
+    </footer>
+    <script src="script.js"></script>
+  </body>
+</html>
