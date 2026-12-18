@@ -33,3 +33,9 @@ def test_system_prompt_lists_skills_only_when_there_are_some(catalog: str) -> No
     prompt = build_system_prompt(None, catalog)
     assert prompt.startswith(build_system_prompt())
     assert (SKILLS_PROMPT in prompt and catalog in prompt) == bool(catalog)
+
+
+def test_system_prompt_names_the_working_directory(tmp_path: Path) -> None:
+    """The model is told where commands start, so it need not cd there first."""
+    assert f"working directory, `{tmp_path}`" in build_system_prompt(cwd=tmp_path)
+    assert f"`{Path.cwd()}`" in build_system_prompt()

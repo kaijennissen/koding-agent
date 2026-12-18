@@ -1,6 +1,7 @@
 """Running bash commands, and the observation text the model reads about them."""
 
 import asyncio
+import os
 import time
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from koding_agent.core.tools.bash import (
     KILL_GRACE,
     format_bash_result,
     run_bash_tool,
+    run_shell,
     truncate,
 )
 
@@ -145,3 +147,37 @@ def test_format_bash_result_truncates_each_stream() -> None:
 )
 def test_bash_result_status(result: BashResult, status: str) -> None:
     assert result.status == status
+
+
+async def test_run_shell_is_run_bash_tool_without_the_wrapper() -> None:
+    result = await run_shell("echo out; echo err >&2; exit 3", timeout=5)
+
+    assert result == BashResult.completed(
+        "echo out; echo err >&2; exit 3", "out\n", "err\n", 3
+    )
+
+
+async def test_run_shell_times_out() -> None:
+    result = await run_shell("sleep 5", timeout=0.1)
+
+    assert result == BashResult.timeout("sleep 5")
+
+
+async def test_run_shell_gives_the_command_no_stdin() -> None:
+    # Point our own stdin at a pipe, so a child that inherited it would fail.
+    read_end, write_end = os.pipe()
+    saved = os.dup(0)
+    os.dup2(read_end, 0)
+    try:
+        result = await run_shell("test /dev/stdin -ef /dev/null", timeout=5)
+    finally:
+        os.dup2(saved, 0)
+        for fd in (saved, read_end, write_end):
+            os.close(fd)
+
+    assert result.returncode == 0
+
+
+async def test_run_shell_starts_in_the_working_directory_the_prompt_names() -> None:
+    result = await run_shell("pwd", timeout=5)
+    assert Path(result.stdout.strip()).resolve() == Path.cwd().resolve()

@@ -38,12 +38,17 @@ from koding_agent.core import (
     ToolResult,
     ToolStart,
     TurnStart,
+    format_bash_result,
     initial_messages,
     run_agent,
+    run_shell,
+    truncate,
 )
 from koding_agent.core import (
     Message as ChatMessage,
 )
+
+MAX_SHOWN_CHARS = 40_000  # local ! output: generous, but can't freeze the UI
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
 
@@ -223,9 +228,12 @@ class AgentApp(App[None]):
     #tools.collapsed { display: none; }
     #status { height: 1; padding: 0 1; color: $text-muted; }
     #prompt { height: auto; min-height: 3; max-height: 10; }
+    #prompt.shell { border: round $warning; }
     .message { margin: 1 0 0 0; }
     .message.user { background: $boost; padding: 0 1; }
     .message.error { color: $error; }
+    .message.command { color: $warning; text-style: bold; }
+    .message.shell { margin: 0; padding: 0 1; border-left: tall $warning; }
     """
 
     BINDINGS = [
@@ -354,11 +362,36 @@ class AgentApp(App[None]):
         await conversation.mount(Static(text, classes=f"message {role}", markup=False))
         conversation.scroll_end(animate=False)
 
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        """Recolour the prompt while typing: a leading `!` arms shell mode."""
+        if event.text_area.id != "prompt":
+            return
+        prompt = self.query_one("#prompt", PromptArea)
+        prompt.remove_class("shell")
+        if event.text_area.text.lstrip().startswith("!"):
+            prompt.add_class("shell")
+
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()
         prompt = self.query_one("#prompt", PromptArea)
         if not text:
             prompt.clear()
+            return
+        if text.startswith("!"):
+            if self.busy:
+                self.notify_busy()
+                return
+            visible = not text.startswith("!!")
+            # from the unstripped text: trailing whitespace can be shell syntax
+            cmd = event.text.lstrip().removeprefix("!").removeprefix("!")
+            if not cmd.strip():
+                self.notify("Nothing to run yet…", severity="warning")  # still typing
+                return
+            prompt.clear()
+            self.busy = True  # a prompt sent now would miss the command's output
+            self.run_worker(
+                self.run_shell_escape(cmd, visible), group="shell", exclusive=False
+            )
             return
         match parse_slash(text):
             case None:
@@ -368,13 +401,59 @@ class AgentApp(App[None]):
                 await self.run_command(name)
                 return
         if self.busy:
-            self.notify("Agent is busy…", severity="warning")  # keep the typed text
+            self.notify_busy()
             return
         prompt.clear()
         await self.add_message(f"> {text}", "user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
+
+    def notify_busy(self) -> None:
+        """Refuse a submit, keeping the typed text; say what we are waiting for."""
+        shell = any(w.group == "shell" and w.is_running for w in self.workers)
+        message = "A command is running…" if shell else "Agent is busy…"
+        self.notify(message, severity="warning")
+
+    async def run_shell_escape(self, cmd: str, visible: bool) -> None:
+        """Run a user command and show its output; the model sees it iff `visible`.
+
+        The app stays busy until the output is in the history, so no turn can
+        start without it or have the history change under it.
+        """
+        local = "" if visible else "  (local only, not sent to the model)"
+        await self.add_message(f"$ {cmd}{local}", "command")
+        try:
+            result = await run_shell(cmd, timeout=self.command_timeout)
+            parts = [result.stdout.rstrip("\n")] if result.stdout else []
+            if result.stderr:
+                parts.append(f"stderr: {result.stderr.rstrip()}")
+            if result.timed_out:
+                if parts:  # how far it got, for the user only
+                    await self.add_message("\n".join(parts), "shell")
+                await self.add_message(
+                    f"Command `{cmd}` was killed after {self.command_timeout:g}s"
+                    " (raise --command-timeout to allow longer commands).",
+                    "error",
+                )
+                return  # the command never finished: nothing to show the model
+            if result.returncode:
+                parts.append(f"exit code: {result.returncode}")
+            shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
+            # (nearly) the full output, locally
+            await self.add_message(truncate(shown, MAX_SHOWN_CHARS), "shell")
+            if visible:
+                self.messages.append(
+                    {
+                        "role": "user",
+                        "content": "I ran this in the shell:\n"
+                        + format_bash_result(result),  # bounded, like the tool
+                    }
+                )
+        except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
+            await self.add_message(f"Command `{cmd}` failed to start: {e}", "error")
+        finally:
+            self.busy = False
 
     async def run_command(self, name: str) -> None:
         """Run the slash command `name` (as typed; aliases are resolved here)."""
@@ -385,8 +464,12 @@ class AgentApp(App[None]):
                 await self.add_message(f"Unknown command: /{name}", "error")
 
     async def start_new_session(self) -> None:
-        """Cancel the running turn, then post `NewSession` so the reset runs last."""
-        for worker in [w for w in self.workers if w.group == "turn"]:
+        """Cancel the running turn or shell command, then post `NewSession`.
+
+        Posting it last means the reset runs after the cancellation settles, so
+        nothing from the old session can land in the new one.
+        """
+        for worker in [w for w in self.workers if w.group in ("turn", "shell")]:
             worker.cancel()
             with contextlib.suppress(WorkerCancelled):
                 await worker.wait()
