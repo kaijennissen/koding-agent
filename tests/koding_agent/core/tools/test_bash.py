@@ -176,3 +176,8 @@ async def test_run_shell_gives_the_command_no_stdin() -> None:
             os.close(fd)
 
     assert result.returncode == 0
+
+
+async def test_run_shell_starts_in_the_working_directory_the_prompt_names() -> None:
+    result = await run_shell("pwd", timeout=5)
+    assert Path(result.stdout.strip()).resolve() == Path.cwd().resolve()
