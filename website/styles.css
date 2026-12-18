@@ -11,6 +11,7 @@
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --sans: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --serif: "Iowan Old Style", "Baskerville", "Times New Roman", serif;
+  --hand: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
 }
 
 * { box-sizing: border-box; }
@@ -113,21 +114,36 @@ img { max-width: 100%; }
 .contour-field { position: relative; min-width: 0; color: #89847a; }
 .contours { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .65; }
 .contours path:nth-child(3n) { stroke: var(--pink); stroke-width: 1.5; }
-.loop-map { position: absolute; top: 12%; left: 2%; width: 94%; height: 76%; overflow: visible; }
-.map-paths { color: var(--ink); stroke-width: 1.2; }
+.loop-map { position: absolute; top: 8%; left: 0; width: 100%; height: 84%; overflow: visible; }
+.map-paths { color: var(--ink); stroke-width: 1.4; }
 .node circle, .node rect, .node path { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
 .node text { fill: var(--ink); text-anchor: middle; font: 15px var(--serif); font-style: italic; }
 .node .node-sub { font: 8px var(--mono); fill: var(--muted); }
 .accent-node rect { fill: var(--lime); }
-.annotation { color: var(--pink); font: italic 13px var(--serif); }
-.annotation text { fill: currentColor; }
-.annotation path { fill: none; stroke: currentColor; stroke-width: 1.2; }
-.field-key { position: absolute; right: 5%; bottom: 5%; display: flex; gap: 18px; font: 8px var(--mono); text-transform: uppercase; }
-.field-key span { display: flex; align-items: center; gap: 6px; }
-.field-key i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
-.field-key .pink { background: var(--pink); }
-.field-key .blue { background: var(--blue); }
-.field-key .lime { background: var(--lime); border: 1px solid var(--ink); }
+.sketch-block > path:first-child { fill: color-mix(in srgb, var(--paper) 89%, white); stroke: var(--ink); stroke-width: 2.2; }
+.sketch-block circle { fill: var(--ink); }
+.sketch-block .smile, .sketch-highlight { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.sketch-highlight { opacity: .12; }
+.agent-label { fill: var(--ink); font: italic 26px var(--serif); text-anchor: middle; }
+.agent-sub { fill: var(--muted); font: 9px var(--mono); text-anchor: middle; }
+.sketch-node path, .sketch-note path { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.prompt-node { color: var(--pink); }
+.prompt-node circle { fill: var(--paper); }
+.bash-node { color: var(--blue); }
+.bash-node > path:first-child { fill: var(--paper); }
+.bash-node text:not(.sketch-text):not(.help-mark) { fill: currentColor; font: 500 18px var(--mono); text-anchor: middle; }
+.bash-node .bash-corner { opacity: .45; }
+.sketch-text { fill: currentColor; font: 16px var(--hand); }
+.sketch-text.emphasis { fill: var(--pink); font-size: 18px; }
+.help-mark { fill: currentColor; font: italic 16px var(--serif); text-anchor: middle; }
+.sketch-note { color: var(--blue); }
+.sketch-note text { fill: currentColor; font: 15px var(--hand); }
+.top-note { color: var(--ink); }
+.top-note .highlighter { fill: #fff27b; stroke: none; opacity: .9; transform: rotate(-1deg); transform-origin: 310px 51px; }
+.top-note text { font: italic 24px var(--serif); text-anchor: middle; }
+.output-note { color: var(--muted); }
+.field-caption { position: absolute; right: 5%; bottom: 4%; margin: 0; color: var(--muted); font: 9px var(--mono); }
+.field-caption span { color: var(--blue); }
 
 .manifesto { display: grid; grid-template-columns: .7fr 3fr 1.3fr; gap: 35px; padding: 90px 7vw 100px; border-bottom: 1px solid var(--ink); }
 .manifesto-number { margin: 8px 0 0; font: 9px var(--mono); text-transform: uppercase; }
@@ -244,7 +260,7 @@ footer a { color: var(--ink); }
   .hero-intro { padding: 65px 22px 40px; }
   .hero h1 { font-size: clamp(60px, 17vw, 82px); }
   .contour-field { min-height: 520px; border-top: 1px dashed var(--rule); }
-  .loop-map { left: -2%; width: 104%; top: 5%; height: 83%; }
+  .loop-map { left: -4%; width: 108%; top: 4%; height: 88%; }
   .manifesto { grid-template-columns: 1fr; padding: 65px 22px; gap: 20px; }
   .manifesto-number { margin-bottom: 10px; }
   .manifesto-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
