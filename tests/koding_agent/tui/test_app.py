@@ -814,6 +814,31 @@ class TestShellEscapeWhileRunning:
         assert len(content) < 5000
         assert any(len(s) >= 5000 for s in texts(app, ".message"))  # full locally
 
+    async def test_prompt_while_a_shell_command_runs_says_so(
+        self, app: AgentApp, pilot: Pilot[None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        notes: list[str] = []
+
+        def notify(message: str, **_: object) -> None:
+            notes.append(message)
+
+        monkeypatch.setattr(app, "notify", notify)
+        await pilot.press(*"!sleep 0.3", "enter")
+
+        await pilot.press(*"hi", "enter")
+        await settle(app, pilot)
+
+        assert notes == ["A command is running…"]
+
+    async def test_bang_local_output_is_capped(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await submit(app, pilot, "!printf %050000d 0")
+
+        [shown] = texts(app, ".message.shell")
+        assert "truncated" in shown
+        assert len(shown) < 50_000
+
     async def test_bang_keeps_trailing_whitespace(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:

@@ -42,10 +42,13 @@ from koding_agent.core import (
     initial_messages,
     run_agent,
     run_shell,
+    truncate,
 )
 from koding_agent.core import (
     Message as ChatMessage,
 )
+
+MAX_SHOWN_CHARS = 40_000  # local ! output: generous, but can't freeze the UI
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
 
@@ -376,7 +379,7 @@ class AgentApp(App[None]):
             return
         if text.startswith("!"):
             if self.busy:
-                self.notify("Agent is busy…", severity="warning")  # keep the typed text
+                self.notify_busy()
                 return
             visible = not text.startswith("!!")
             # from the unstripped text: trailing whitespace can be shell syntax
@@ -398,13 +401,19 @@ class AgentApp(App[None]):
                 await self.run_command(name)
                 return
         if self.busy:
-            self.notify("Agent is busy…", severity="warning")  # keep the typed text
+            self.notify_busy()
             return
         prompt.clear()
         await self.add_message(f"> {text}", "user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
+
+    def notify_busy(self) -> None:
+        """Refuse a submit, keeping the typed text; say what we are waiting for."""
+        shell = any(w.group == "shell" and w.is_running for w in self.workers)
+        message = "A command is running…" if shell else "Agent is busy…"
+        self.notify(message, severity="warning")
 
     async def run_shell_escape(self, cmd: str, visible: bool) -> None:
         """Run a user command and show its output; the model sees it iff `visible`.
@@ -431,7 +440,8 @@ class AgentApp(App[None]):
             if result.returncode:
                 parts.append(f"exit code: {result.returncode}")
             shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
-            await self.add_message(shown, "shell")  # the full output, locally
+            # (nearly) the full output, locally
+            await self.add_message(truncate(shown, MAX_SHOWN_CHARS), "shell")
             if visible:
                 self.messages.append(
                     {

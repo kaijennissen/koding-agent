@@ -25,6 +25,7 @@ from koding_agent.core.tools.bash import (
     BashResult,
     format_bash_result,
     run_shell,
+    truncate,
 )
 from koding_agent.core.tools.skills import (
     Skill,
@@ -68,4 +69,5 @@ __all__ = [
     "provider_names",
     "run_agent",
     "run_shell",
+    "truncate",
 ]
