@@ -43,7 +43,7 @@ document.querySelectorAll("[data-mode]").forEach((tab) => {
       item.setAttribute("aria-selected", String(item === tab));
     });
     document.querySelector(".mode-name").textContent = mode.label;
-    document.querySelector(".surface-description h3").textContent = mode.heading;
+    document.querySelector(".interface-description h3").textContent = mode.heading;
     document.querySelector(".mode-copy").textContent = mode.copy;
   });
 });
