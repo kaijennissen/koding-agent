@@ -416,15 +416,18 @@ class AgentApp(App[None]):
         await self.add_message(f"$ {cmd}{local}", "command")
         try:
             result = await run_shell(cmd, timeout=self.command_timeout)
-            if result.timed_out:
-                await self.add_message(
-                    f"Command `{cmd}` was killed after {self.command_timeout:g}s.",
-                    "error",
-                )
-                return  # the command never finished: nothing to show the model
             parts = [result.stdout.rstrip("\n")] if result.stdout else []
             if result.stderr:
                 parts.append(f"stderr: {result.stderr.rstrip()}")
+            if result.timed_out:
+                if parts:  # how far it got, for the user only
+                    await self.add_message("\n".join(parts), "shell")
+                await self.add_message(
+                    f"Command `{cmd}` was killed after {self.command_timeout:g}s"
+                    " (raise --command-timeout to allow longer commands).",
+                    "error",
+                )
+                return  # the command never finished: nothing to show the model
             if result.returncode:
                 parts.append(f"exit code: {result.returncode}")
             shown = "\n".join(parts) or f"(no output, exit {result.returncode})"

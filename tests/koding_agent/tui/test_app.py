@@ -696,6 +696,17 @@ class TestShellEscape:
         assert not app.busy
         assert app.is_running
 
+    async def test_bang_timeout_shows_the_partial_output_locally(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = list(app.messages)
+
+        await submit(app, pilot, "!echo partial; sleep 5")
+
+        assert texts(app, ".message.shell") == ["partial"]
+        assert any("--command-timeout" in s for s in texts(app, ".message.error"))
+        assert app.messages == before  # still nothing for the model
+
     async def test_bang_does_not_call_the_model(self) -> None:
         calls: list[list[Message]] = []
 
