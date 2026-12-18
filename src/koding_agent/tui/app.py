@@ -377,7 +377,8 @@ class AgentApp(App[None]):
                 self.notify("Agent is busy…", severity="warning")  # keep the typed text
                 return
             visible = not text.startswith("!!")
-            cmd = text.removeprefix("!").removeprefix("!")
+            # from the unstripped text: trailing whitespace can be shell syntax
+            cmd = event.text.lstrip().removeprefix("!").removeprefix("!")
             if not cmd.strip():
                 self.notify("Nothing to run yet…", severity="warning")  # still typing
                 return

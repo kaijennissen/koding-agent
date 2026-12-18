@@ -769,3 +769,13 @@ class TestShellEscapeWhileRunning:
         assert "truncated" in content
         assert len(content) < 5000
         assert any(len(s) >= 5000 for s in texts(app, ".message"))  # full locally
+
+    async def test_bang_keeps_trailing_whitespace(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        prompt = app.query_one("#prompt", PromptArea)
+        prompt.load_text("!printf '<%s>' name\\ ")  # ends in an escaped space
+        await pilot.press("enter")
+        await settle(app, pilot)
+
+        assert "<name >" in texts(app, ".message")
