@@ -79,6 +79,7 @@ async def run_shell(cmd: str, *, timeout: float) -> BashResult:
     """Run a shell command under a wall-clock limit; no tool machinery."""
     proc = await asyncio.create_subprocess_shell(
         cmd,
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,

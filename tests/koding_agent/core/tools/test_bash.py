@@ -1,6 +1,7 @@
 """Running bash commands, and the observation text the model reads about them."""
 
 import asyncio
+import os
 import time
 from pathlib import Path
 
@@ -160,3 +161,18 @@ async def test_run_shell_times_out() -> None:
     result = await run_shell("sleep 5", timeout=0.1)
 
     assert result == BashResult.timeout("sleep 5")
+
+
+async def test_run_shell_gives_the_command_no_stdin() -> None:
+    # Point our own stdin at a pipe, so a child that inherited it would fail.
+    read_end, write_end = os.pipe()
+    saved = os.dup(0)
+    os.dup2(read_end, 0)
+    try:
+        result = await run_shell("test /dev/stdin -ef /dev/null", timeout=5)
+    finally:
+        os.dup2(saved, 0)
+        for fd in (saved, read_end, write_end):
+            os.close(fd)
+
+    assert result.returncode == 0
