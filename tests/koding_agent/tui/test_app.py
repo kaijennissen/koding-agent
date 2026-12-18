@@ -683,6 +683,19 @@ class TestShellEscape:
         assert texts(app, ".message.shell") == ["out"]
         assert texts(app, ".message.assistant") == []  # not a model answer
 
+    async def test_bang_that_fails_to_start_shows_an_error(
+        self, app: AgentApp, pilot: Pilot[None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def broken(cmd: str, *, timeout: float) -> BashResult:
+            raise OSError("no such directory")
+
+        monkeypatch.setattr("koding_agent.tui.app.run_shell", broken)
+        await submit(app, pilot, "!ls")
+
+        assert any("no such directory" in s for s in texts(app, ".message.error"))
+        assert not app.busy
+        assert app.is_running
+
     async def test_bang_does_not_call_the_model(self) -> None:
         calls: list[list[Message]] = []
 

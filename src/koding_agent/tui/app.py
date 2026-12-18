@@ -437,6 +437,8 @@ class AgentApp(App[None]):
                         + format_bash_result(result),  # bounded, like the tool
                     }
                 )
+        except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
+            await self.add_message(f"Command `{cmd}` failed to start: {e}", "error")
         finally:
             self.busy = False
 
