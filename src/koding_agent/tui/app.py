@@ -229,6 +229,8 @@ class AgentApp(App[None]):
     .message { margin: 1 0 0 0; }
     .message.user { background: $boost; padding: 0 1; }
     .message.error { color: $error; }
+    .message.command { color: $warning; text-style: bold; }
+    .message.shell { margin: 0; padding: 0 1; border-left: tall $warning; }
     """
 
     BINDINGS = [
@@ -410,6 +412,8 @@ class AgentApp(App[None]):
         The app stays busy until the output is in the history, so no turn can
         start without it or have the history change under it.
         """
+        local = "" if visible else "  (local only, not sent to the model)"
+        await self.add_message(f"$ {cmd}{local}", "command")
         try:
             result = await run_shell(cmd, timeout=self.command_timeout)
             if result.timed_out:
@@ -424,7 +428,7 @@ class AgentApp(App[None]):
             if result.returncode:
                 parts.append(f"exit code: {result.returncode}")
             shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
-            await self.add_message(shown, "assistant")  # the full output, locally
+            await self.add_message(shown, "shell")  # the full output, locally
             if visible:
                 self.messages.append(
                     {

@@ -663,6 +663,26 @@ class TestShellEscape:
         assert app.messages == before  # the model never sees it
         assert any("hidden" in s for s in texts(app, ".message"))
 
+    @pytest.mark.parametrize(
+        ("text", "echo"),
+        [
+            pytest.param("!echo out", "$ echo out", id="bang"),
+            pytest.param(
+                "!!echo out",
+                "$ echo out  (local only, not sent to the model)",
+                id="double-bang",
+            ),
+        ],
+    )
+    async def test_bang_echoes_the_command_above_its_output(
+        self, app: AgentApp, pilot: Pilot[None], text: str, echo: str
+    ) -> None:
+        await submit(app, pilot, text)
+
+        assert texts(app, ".message.command") == [echo]
+        assert texts(app, ".message.shell") == ["out"]
+        assert texts(app, ".message.assistant") == []  # not a model answer
+
     async def test_bang_does_not_call_the_model(self) -> None:
         calls: list[list[Message]] = []
 
