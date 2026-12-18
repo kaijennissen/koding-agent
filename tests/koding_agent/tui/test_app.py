@@ -724,3 +724,48 @@ class TestShellEscape:
 
         await pilot.press("backspace", "backspace", "backspace")
         assert not prompt.has_class("shell")
+
+
+class TestShellEscapeWhileRunning:
+    """A running `!cmd` owns the session until its output is in the history."""
+
+    @pytest.fixture
+    def app(self, llm: LlmCall) -> AgentApp:
+        return AgentApp(llm, model=MODEL, command_timeout=5)
+
+    async def test_prompt_while_a_shell_command_runs_waits(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = len(app.messages)
+        await pilot.press(*"!sleep 0.3", "enter")
+        assert app.busy
+
+        await pilot.press(*"hi", "enter")
+        assert prompt_text(app) == "hi"  # refused, kept for later
+        await settle(app, pilot)
+
+        assert not app.busy
+        assert len(app.messages) == before + 1  # only the command's output
+        assert texts(app, ".message.user") == []
+
+    async def test_ctrl_n_cancels_a_running_shell_command(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await pilot.press(*"!sleep 0.3; echo old", "enter")
+        await pilot.press("ctrl+n")
+        await settle(app, pilot)
+        await pilot.pause(0.5)  # longer than the command would have run
+
+        assert [m["role"] for m in app.messages] == ["system"]
+        assert texts(app, ".message") == []
+        assert not app.busy
+
+    async def test_bang_output_to_the_model_is_bounded(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await submit(app, pilot, "!printf %05000d 0")
+
+        content = app.messages[-1]["content"]
+        assert "truncated" in content
+        assert len(content) < 5000
+        assert any(len(s) >= 5000 for s in texts(app, ".message"))  # full locally

@@ -38,6 +38,7 @@ from koding_agent.core import (
     ToolResult,
     ToolStart,
     TurnStart,
+    format_bash_result,
     initial_messages,
     run_agent,
     run_shell,
@@ -381,6 +382,7 @@ class AgentApp(App[None]):
                 self.notify("Nothing to run yet…", severity="warning")  # still typing
                 return
             prompt.clear()
+            self.busy = True  # a prompt sent now would miss the command's output
             self.run_worker(
                 self.run_shell_escape(cmd, visible), group="shell", exclusive=False
             )
@@ -402,28 +404,36 @@ class AgentApp(App[None]):
         self.run_worker(self.run_turn, exclusive=True, group="turn")
 
     async def run_shell_escape(self, cmd: str, visible: bool) -> None:
-        """Run a user command and show its output; the model sees it iff `visible`."""
-        result = await run_shell(cmd, timeout=self.command_timeout)
-        if result.timed_out:
-            await self.add_message(
-                f"Command `{cmd}` was killed after {self.command_timeout:g}s.", "error"
-            )
-            return  # the command never finished: nothing to show the model
-        shown = result.stdout
-        if result.stderr:
-            shown += f"stderr: {result.stderr}"
-        if result.returncode:
-            shown += f"exit code: {result.returncode}"
-        if not shown:
-            shown = f"(no output, exit {result.returncode})"
-        await self.add_message(shown, "assistant")
-        if visible:
-            self.messages.append(
-                {
-                    "role": "user",
-                    "content": f"I ran `{cmd}` in the shell; output:\n{shown}",
-                }
-            )
+        """Run a user command and show its output; the model sees it iff `visible`.
+
+        The app stays busy until the output is in the history, so no turn can
+        start without it or have the history change under it.
+        """
+        try:
+            result = await run_shell(cmd, timeout=self.command_timeout)
+            if result.timed_out:
+                await self.add_message(
+                    f"Command `{cmd}` was killed after {self.command_timeout:g}s.",
+                    "error",
+                )
+                return  # the command never finished: nothing to show the model
+            parts = [result.stdout.rstrip("\n")] if result.stdout else []
+            if result.stderr:
+                parts.append(f"stderr: {result.stderr.rstrip()}")
+            if result.returncode:
+                parts.append(f"exit code: {result.returncode}")
+            shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
+            await self.add_message(shown, "assistant")  # the full output, locally
+            if visible:
+                self.messages.append(
+                    {
+                        "role": "user",
+                        "content": "I ran this in the shell:\n"
+                        + format_bash_result(result),  # bounded, like the tool
+                    }
+                )
+        finally:
+            self.busy = False
 
     async def run_command(self, name: str) -> None:
         """Run the slash command `name` (as typed; aliases are resolved here)."""
@@ -434,8 +444,12 @@ class AgentApp(App[None]):
                 await self.add_message(f"Unknown command: /{name}", "error")
 
     async def start_new_session(self) -> None:
-        """Cancel the running turn, then post `NewSession` so the reset runs last."""
-        for worker in [w for w in self.workers if w.group == "turn"]:
+        """Cancel the running turn or shell command, then post `NewSession`.
+
+        Posting it last means the reset runs after the cancellation settles, so
+        nothing from the old session can land in the new one.
+        """
+        for worker in [w for w in self.workers if w.group in ("turn", "shell")]:
             worker.cancel()
             with contextlib.suppress(WorkerCancelled):
                 await worker.wait()
