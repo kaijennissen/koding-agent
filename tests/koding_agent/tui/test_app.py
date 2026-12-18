@@ -639,49 +639,46 @@ class TestShellEscape:
     """`!cmd` runs a command and shows the model the output; `!!cmd` stays local."""
 
     @pytest.fixture
-    def app(self, llm: LlmCall) -> AgentApp:
-        return AgentApp(llm, model=MODEL, command_timeout=0.1)
+    def command_timeout(self) -> float:
+        return 5
 
-    async def test_bang_shows_the_output_to_the_model(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        before = len(app.messages)
-
-        await submit(app, pilot, "!echo visible")
-
-        assert len(app.messages) == before + 1
-        assert app.messages[-1]["role"] == "user"
-        assert "visible" in app.messages[-1]["content"]
-
-    async def test_double_bang_runs_locally_only(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        before = list(app.messages)
-
-        await submit(app, pilot, "!!echo hidden")
-
-        assert app.messages == before  # the model never sees it
-        assert any("hidden" in s for s in texts(app, ".message"))
+    @pytest.fixture
+    def app(self, llm: LlmCall, command_timeout: float) -> AgentApp:
+        return AgentApp(llm, model=MODEL, command_timeout=command_timeout)
 
     @pytest.mark.parametrize(
-        ("text", "echo"),
+        ("text", "echo", "seen_by_model"),
         [
-            pytest.param("!echo out", "$ echo out", id="bang"),
+            pytest.param("!echo out", "$ echo out", True, id="bang"),
             pytest.param(
                 "!!echo out",
                 "$ echo out  (local only, not sent to the model)",
+                False,
                 id="double-bang",
             ),
         ],
     )
     async def test_bang_echoes_the_command_above_its_output(
-        self, app: AgentApp, pilot: Pilot[None], text: str, echo: str
+        self,
+        app: AgentApp,
+        pilot: Pilot[None],
+        text: str,
+        echo: str,
+        seen_by_model: bool,
     ) -> None:
+        before = list(app.messages)
+
         await submit(app, pilot, text)
 
         assert texts(app, ".message.command") == [echo]
         assert texts(app, ".message.shell") == ["out"]
         assert texts(app, ".message.assistant") == []  # not a model answer
+        if seen_by_model:
+            [message] = app.messages[len(before) :]
+            assert message["role"] == "user"
+            assert "out" in message["content"]
+        else:
+            assert app.messages == before
 
     async def test_bang_that_fails_to_start_shows_an_error(
         self, app: AgentApp, pilot: Pilot[None], monkeypatch: pytest.MonkeyPatch
@@ -696,7 +693,8 @@ class TestShellEscape:
         assert not app.busy
         assert app.is_running
 
-    async def test_bang_timeout_shows_the_partial_output_locally(
+    @pytest.mark.parametrize("command_timeout", [0.1])
+    async def test_bang_timeout_shows_the_partial_output_locally_only(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
         before = list(app.messages)
@@ -704,40 +702,9 @@ class TestShellEscape:
         await submit(app, pilot, "!echo partial; sleep 5")
 
         assert texts(app, ".message.shell") == ["partial"]
+        assert any("killed" in s for s in texts(app, ".message.error"))
         assert any("--command-timeout" in s for s in texts(app, ".message.error"))
-        assert app.messages == before  # still nothing for the model
-
-    async def test_bang_does_not_call_the_model(self) -> None:
-        calls: list[list[Message]] = []
-
-        async def call(messages: list[Message]) -> LlmReply:
-            calls.append(messages)
-            return LlmReply(text=EXIT_HI)
-
-        app = AgentApp(call, model=MODEL)
-        async with app.run_test() as pilot:
-            await submit(app, pilot, "!true")
-            assert calls == []
-
-    async def test_bang_while_busy_keeps_the_typed_text(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        app.busy = True
-
-        await submit(app, pilot, "!echo hi")
-
-        assert texts(app, ".message") == []
-        assert prompt_text(app) == "!echo hi"
-
-    async def test_bang_timeout_shows_feedback(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        before = list(app.messages)
-
-        await submit(app, pilot, "!sleep 5")
-
-        assert any("killed" in s for s in texts(app, ".message"))
-        assert app.messages == before  # a killed command has nothing to show
+        assert app.messages == before  # a killed command has nothing for the model
 
     @pytest.mark.parametrize(
         "text",
@@ -769,75 +736,17 @@ class TestShellEscape:
         await pilot.press("backspace", "backspace", "backspace")
         assert not prompt.has_class("shell")
 
-
-class TestShellEscapeWhileRunning:
-    """A running `!cmd` owns the session until its output is in the history."""
-
-    @pytest.fixture
-    def app(self, llm: LlmCall) -> AgentApp:
-        return AgentApp(llm, model=MODEL, command_timeout=5)
-
-    async def test_prompt_while_a_shell_command_runs_waits(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        before = len(app.messages)
-        await pilot.press(*"!sleep 0.3", "enter")
-        assert app.busy
-
-        await pilot.press(*"hi", "enter")
-        assert prompt_text(app) == "hi"  # refused, kept for later
-        await settle(app, pilot)
-
-        assert not app.busy
-        assert len(app.messages) == before + 1  # only the command's output
-        assert texts(app, ".message.user") == []
-
-    async def test_ctrl_n_cancels_a_running_shell_command(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        await pilot.press(*"!sleep 0.3; echo old", "enter")
-        await pilot.press("ctrl+n")
-        await settle(app, pilot)
-        await pilot.pause(0.5)  # longer than the command would have run
-
-        assert [m["role"] for m in app.messages] == ["system"]
-        assert texts(app, ".message") == []
-        assert not app.busy
-
-    async def test_bang_output_to_the_model_is_bounded(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        await submit(app, pilot, "!printf %05000d 0")
-
-        content = app.messages[-1]["content"]
-        assert "truncated" in content
-        assert len(content) < 5000
-        assert any(len(s) >= 5000 for s in texts(app, ".message"))  # full locally
-
-    async def test_prompt_while_a_shell_command_runs_says_so(
-        self, app: AgentApp, pilot: Pilot[None], monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        notes: list[str] = []
-
-        def notify(message: str, **_: object) -> None:
-            notes.append(message)
-
-        monkeypatch.setattr(app, "notify", notify)
-        await pilot.press(*"!sleep 0.3", "enter")
-
-        await pilot.press(*"hi", "enter")
-        await settle(app, pilot)
-
-        assert notes == ["A command is running…"]
-
-    async def test_bang_local_output_is_capped(
+    async def test_output_is_bounded_for_the_model_and_capped_locally(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
         await submit(app, pilot, "!printf %050000d 0")
 
+        content = app.messages[-1]["content"]
+        assert "truncated" in content
+        assert len(content) < 5000
         [shown] = texts(app, ".message.shell")
         assert "truncated" in shown
-        assert len(shown) < 50_000
+        assert 5000 < len(shown) < 50_000  # far more than the model gets, but capped
 
     async def test_bang_keeps_trailing_whitespace(
         self, app: AgentApp, pilot: Pilot[None]
@@ -848,3 +757,37 @@ class TestShellEscapeWhileRunning:
         await settle(app, pilot)
 
         assert "<name >" in texts(app, ".message")
+
+    async def test_prompt_while_a_command_runs_waits_and_says_so(
+        self, app: AgentApp, pilot: Pilot[None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        notes: list[str] = []
+
+        def notify(message: str, **_: object) -> None:
+            notes.append(message)
+
+        monkeypatch.setattr(app, "notify", notify)
+        before = len(app.messages)
+        await pilot.press(*"!sleep 0.3", "enter")
+        assert app.busy
+
+        await pilot.press(*"hi", "enter")
+        assert prompt_text(app) == "hi"  # refused, kept for later
+        await settle(app, pilot)
+
+        assert notes == ["A command is running…"]
+        assert not app.busy
+        assert len(app.messages) == before + 1  # only the command's output
+        assert texts(app, ".message.user") == []
+
+    async def test_ctrl_n_cancels_a_running_command(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await pilot.press(*"!sleep 0.3; echo old", "enter")
+        await pilot.press("ctrl+n")
+        await settle(app, pilot)
+        await pilot.pause(0.5)  # longer than the command would have run
+
+        assert [m["role"] for m in app.messages] == ["system"]
+        assert texts(app, ".message") == []
+        assert not app.busy
