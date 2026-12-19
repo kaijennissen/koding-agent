@@ -7,7 +7,8 @@ update the widgets.
 """
 
 import contextlib
-from typing import Literal, assert_never
+from collections.abc import Awaitable
+from typing import Literal, Protocol, assert_never
 
 from rich.text import Text
 from textual.app import App, ComposeResult
@@ -18,7 +19,7 @@ from textual.widgets import Footer, ListItem, ListView, Static, TextArea
 from textual.worker import WorkerCancelled
 
 from koding_agent.banner import render_banner
-from koding_agent.commands import canonical, parse_slash
+from koding_agent.commands import canonical, parse_bang, parse_slash
 from koding_agent.core import (
     DEFAULT_COMMAND_TIMEOUT,
     DEFAULT_MAX_TURNS,
@@ -51,6 +52,33 @@ from koding_agent.core import (
 MAX_SHOWN_CHARS = 40_000  # local ! output: generous, but can't freeze the UI
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
+
+
+class Shell(Protocol):
+    """Runs a `!` command; `run_shell` in the app, a fake in tests."""
+
+    def __call__(self, cmd: str, *, timeout: float) -> Awaitable[BashResult]: ...
+
+
+def shell_output(result: BashResult) -> str:
+    """What the user sees of a `!` command, finished or killed; capped."""
+    parts = [result.stdout.rstrip("\n")] if result.stdout else []
+    if result.stderr:
+        parts.append(f"stderr: {result.stderr.rstrip()}")
+    if result.returncode:
+        parts.append(f"exit code: {result.returncode}")
+    if not parts and not result.timed_out:
+        parts.append(f"(no output, exit {result.returncode})")
+    return truncate("\n".join(parts), MAX_SHOWN_CHARS)
+
+
+def shell_message(result: BashResult) -> ChatMessage:
+    """The history entry that shows the model a `!` command's result."""
+    return {
+        "role": "user",
+        "content": "I ran this in the shell:\n"
+        + format_bash_result(result),  # bounded, like the tool
+    }
 
 
 class ToolRow(ListItem):
@@ -253,6 +281,7 @@ class AgentApp(App[None]):
         command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
         first_prompt: str | None = None,
         context: Context | None = None,
+        shell: Shell = run_shell,
     ) -> None:
         super().__init__()
         self.context = context
@@ -261,6 +290,7 @@ class AgentApp(App[None]):
         self.model = model
         self.max_turns = max_turns
         self.command_timeout = command_timeout
+        self.shell = shell
         self.skills = skills
         self.messages: list[ChatMessage] = self.fresh_history()
         self.busy = False
@@ -368,7 +398,7 @@ class AgentApp(App[None]):
             return
         prompt = self.query_one("#prompt", PromptArea)
         prompt.remove_class("shell")
-        if event.text_area.text.lstrip().startswith("!"):
+        if parse_bang(event.text_area.text) is not None:
             prompt.add_class("shell")
 
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
@@ -377,13 +407,12 @@ class AgentApp(App[None]):
         if not text:
             prompt.clear()
             return
-        if text.startswith("!"):
+        # from the unstripped text: trailing whitespace can be shell syntax
+        if (bang := parse_bang(event.text)) is not None:
             if self.busy:
                 self.notify_busy()
                 return
-            visible = not text.startswith("!!")
-            # from the unstripped text: trailing whitespace can be shell syntax
-            cmd = event.text.lstrip().removeprefix("!").removeprefix("!")
+            cmd, visible = bang
             if not cmd.strip():
                 self.notify("Nothing to run yet…", severity="warning")  # still typing
                 return
@@ -424,34 +453,20 @@ class AgentApp(App[None]):
         local = "" if visible else "  (local only, not sent to the model)"
         await self.add_message(f"$ {cmd}{local}", "command")
         try:
-            result = await run_shell(cmd, timeout=self.command_timeout)
-            parts = [result.stdout.rstrip("\n")] if result.stdout else []
-            if result.stderr:
-                parts.append(f"stderr: {result.stderr.rstrip()}")
-            if result.timed_out:
-                if parts:  # how far it got, for the user only
-                    await self.add_message("\n".join(parts), "shell")
+            result = await self.shell(cmd, timeout=self.command_timeout)
+        except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
+            await self.add_message(f"Command `{cmd}` failed to start: {e}", "error")
+        else:
+            if shown := shell_output(result):  # (nearly) all of it, locally
+                await self.add_message(shown, "shell")
+            if result.timed_out:  # it never finished: nothing to show the model
                 await self.add_message(
                     f"Command `{cmd}` was killed after {self.command_timeout:g}s"
                     " (raise --command-timeout to allow longer commands).",
                     "error",
                 )
-                return  # the command never finished: nothing to show the model
-            if result.returncode:
-                parts.append(f"exit code: {result.returncode}")
-            shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
-            # (nearly) the full output, locally
-            await self.add_message(truncate(shown, MAX_SHOWN_CHARS), "shell")
-            if visible:
-                self.messages.append(
-                    {
-                        "role": "user",
-                        "content": "I ran this in the shell:\n"
-                        + format_bash_result(result),  # bounded, like the tool
-                    }
-                )
-        except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
-            await self.add_message(f"Command `{cmd}` failed to start: {e}", "error")
+            elif visible:
+                self.messages.append(shell_message(result))
         finally:
             self.busy = False
 

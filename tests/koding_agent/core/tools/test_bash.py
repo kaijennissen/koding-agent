@@ -1,6 +1,7 @@
 """Running bash commands, and the observation text the model reads about them."""
 
 import asyncio
+import contextlib
 import os
 import time
 from collections.abc import Iterator
@@ -67,6 +68,20 @@ async def test_run_shell_timeout_kills_child_processes(tmp_path: Path) -> None:
     marker = tmp_path / "marker"
 
     await run_shell(f"(sleep 0.3; touch {marker}) & wait", timeout=0.1)
+    await asyncio.sleep(0.5)
+
+    assert not marker.exists()
+
+
+async def test_run_shell_cancel_kills_child_processes(tmp_path: Path) -> None:
+    """Cancelling (a new session in the TUI) must not leave the command running."""
+    marker = tmp_path / "marker"
+    task = asyncio.create_task(run_shell(f"sleep 0.3; touch {marker}", timeout=5))
+    await asyncio.sleep(0.1)
+
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
     await asyncio.sleep(0.5)
 
     assert not marker.exists()
@@ -147,7 +162,11 @@ def test_bash_result_status(result: BashResult, status: str) -> None:
 
 @pytest.fixture
 def open_stdin_pipe() -> Iterator[None]:
-    """Point our own stdin at a pipe, so a child that inherited it would see it."""
+    """Point our own stdin at a pipe, so a child that inherited it would see it.
+
+    Pytest already puts /dev/null on fd 0, so without this the test below
+    would pass even if the command inherited our stdin.
+    """
     read_end, write_end = os.pipe()
     saved = os.dup(0)
     os.dup2(read_end, 0)
