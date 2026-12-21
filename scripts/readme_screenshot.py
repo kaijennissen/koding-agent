@@ -44,7 +44,7 @@ CHROMES = (
     "chrome",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 )
-MODEL = "qwen3-coder:30b"
+MODEL = "qwen4:35b-a3b-mlx-bf16"
 
 DONE = [
     BashCall(id="1", cmd="uv run pytest -q"),
