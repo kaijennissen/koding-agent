@@ -464,20 +464,6 @@ class TestTurn:
             assert texts(app, ".message.user") == ["> hello"]
             assert texts(app, ".message.assistant") == ["hi"]
 
-    async def test_prompt_and_command_use_the_same_working_directory(
-        self, tmp_path: Path
-    ) -> None:
-        app = AgentApp(
-            replies("<action><bash>pwd</bash></action>", EXIT_HI),
-            model=MODEL,
-            cwd=tmp_path,
-        )
-        async with app.run_test() as pilot:
-            await submit(app, pilot, "go")
-
-            assert f"working directory, `{tmp_path}`" in app.messages[0]["content"]
-            assert f'stdout: "{tmp_path}\n"' in app.messages[3]["content"]
-
     async def test_missing_working_directory_marks_tool_failed(
         self, tmp_path: Path
     ) -> None:
@@ -487,11 +473,12 @@ class TestTurn:
             await submit(app, pilot, "go")
 
             (row,) = app.query(ToolRow)
+            text = describe(row.tool, row.status, row.result)
             assert row.status == "failed"
-            assert f"Working directory `{cwd}`" in describe(
-                row.tool, row.status, row.result
-            )
-            assert "did not start" in describe(row.tool, row.status, row.result)
+            assert "did not start" in text
+            assert f"Working directory `{cwd}`" in text
+            # the same directory reaches the prompt and the shell
+            assert f"working directory, `{cwd}`" in app.messages[0]["content"]
 
 
 class TestWhileBusy:

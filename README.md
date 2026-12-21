@@ -101,8 +101,6 @@ exit with the final answer:
 
 The agent runs the batched commands, returns their output to the model, and repeats.
 A reply that mixes a bash command with an exit is rejected with an error the model sees.
-If the working directory is removed or renamed, commands fail to start; restore the
-directory or restart the agent from an existing directory.
 
 The loop is bounded so a runaway turn can't run forever or flood the context:
 

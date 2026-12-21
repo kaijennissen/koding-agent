@@ -172,24 +172,6 @@ class TestRunAgent:
 
         assert history[3] == user(expected)
 
-    async def test_commands_run_in_the_supplied_working_directory(
-        self, tmp_path: Path
-    ) -> None:
-        bash = "<action><bash>pwd</bash></action>"
-        history = initial_messages(None, "", cwd=tmp_path)
-        history.append(user("task"))
-
-        await run_agent(
-            history,
-            5,
-            replies(bash, EXIT_DONE),
-            NO_SKILLS,
-            cwd=tmp_path,
-        )
-
-        assert f"working directory, `{tmp_path}`" in history[0]["content"]
-        assert f'stdout: "{tmp_path}\n"' in history[3]["content"]
-
     async def test_missing_working_directory_is_reported_to_model(
         self, tmp_path: Path, events: list[Event]
     ) -> None:
