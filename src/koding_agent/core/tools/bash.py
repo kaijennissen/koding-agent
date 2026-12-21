@@ -92,7 +92,10 @@ async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashRes
             stderr=asyncio.subprocess.PIPE,
             start_new_session=True,
         )
-    except FileNotFoundError, NotADirectoryError:
+    except (
+        FileNotFoundError,
+        NotADirectoryError,
+    ):
         if cwd.is_dir():
             raise
         return BashResult.failed_to_start(
