@@ -169,11 +169,12 @@ async def run_headless(
     max_turns: int,
     command_timeout: float,
     skills: SkillLibrary,
+    cwd: Path,
     context: Context | None = None,
 ) -> None:
     async with open_provider(cfg) as provider:
         messages = initial_messages(
-            context, skills.catalog(), command_timeout=command_timeout
+            context, skills.catalog(), command_timeout=command_timeout, cwd=cwd
         )
         messages.append({"role": "user", "content": prompt})
         try:
@@ -184,6 +185,7 @@ async def run_headless(
                 skills=skills,
                 on_event=print_event,
                 command_timeout=command_timeout,
+                cwd=cwd,
             )
         except (LlmError, OutOfTurns) as e:
             sys.exit(f"{RED}{e}{RESET}")  # one-shot: report and fail
@@ -195,6 +197,7 @@ async def run_plain(
     max_turns: int,
     command_timeout: float,
     skills: SkillLibrary,
+    cwd: Path,
     context: Context | None = None,
 ) -> None:
     async with open_provider(cfg) as provider:
@@ -205,7 +208,7 @@ async def run_plain(
                 provider.model, context.path.name if context else None, skills.skills
             )
             return initial_messages(
-                context, skills.catalog(), command_timeout=command_timeout
+                context, skills.catalog(), command_timeout=command_timeout, cwd=cwd
             )
 
         messages = start_session()
@@ -234,6 +237,7 @@ async def run_plain(
                     skills=skills,
                     on_event=print_event,
                     command_timeout=command_timeout,
+                    cwd=cwd,
                 )
             except (LlmError, OutOfTurns) as e:
                 # Keep the session: history is still valid, so the user can retry
@@ -249,6 +253,7 @@ async def run_tui(
     first_prompt: str | None,
     command_timeout: float,
     skills: SkillLibrary,
+    cwd: Path,
     theme: str,
     context: Context | None = None,
 ) -> None:
@@ -264,6 +269,7 @@ async def run_tui(
             command_timeout=command_timeout,
             skills=skills,
             context=context,
+            cwd=cwd,
             theme=theme,
         )
         await app.run_async()
@@ -271,6 +277,7 @@ async def run_tui(
 
 def cli(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
+    cwd = Path.cwd()
     context = None if args.no_context else load_context()
     skills = load_skills(None if args.no_skills else args.skills_dir)
     cfg = ProviderConfig(
@@ -291,6 +298,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         max_turns=args.max_turns,
                         command_timeout=args.command_timeout,
                         skills=skills,
+                        cwd=cwd,
                         context=context,
                     )
                 )
@@ -301,6 +309,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         max_turns=args.max_turns,
                         command_timeout=args.command_timeout,
                         skills=skills,
+                        cwd=cwd,
                         context=context,
                     )
                 )
@@ -317,6 +326,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         first_prompt=args.prompt,
                         command_timeout=args.command_timeout,
                         skills=skills,
+                        cwd=cwd,
                         context=context,
                         theme=args.theme,
                     )

@@ -40,7 +40,7 @@ Start a model first if you use Ollama (the default):
 
 ```sh
 ollama serve &
-ollama pull qwen3.8:27b-mlx
+ollama pull qwen4:35b-a3b-mlx-bf16
 ```
 
 Then pick a mode:
@@ -120,7 +120,7 @@ defaults. All modes work with every provider.
 
 | Provider | Default model | Key | Endpoint |
 | --- | --- | --- | --- |
-| `ollama` (default) | `qwen3.8:27b-mlx` | none | `--base-url`, then `$OLLAMA_HOST`, then `http://localhost:11434` |
+| `ollama` (default) | `qwen4:35b-a3b-mlx-bf16` | none | `--base-url`, then `$OLLAMA_HOST`, then `http://localhost:11434` |
 | `openai` | none, `--model` required | `OPENAI_API_KEY` (or `--api-key-env`) | `https://api.openai.com/v1` |
 | `openrouter` | none, `--model` required | `OPENROUTER_API_KEY` (or `--api-key-env`) | `https://eu.openrouter.ai/api/v1` |
 

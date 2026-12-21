@@ -4,6 +4,7 @@ from typing import assert_never
 
 from koding_agent.banner import GREY, RESET, rgb
 from koding_agent.core import (
+    BashResult,
     Event,
     ToolCancelled,
     ToolEnd,
@@ -24,6 +25,8 @@ def print_event(event: Event) -> None:
             print(f"{YELLOW}running: {tool.display}{RESET}")
         case ToolEnd(tool=tool, result=result) if result.status == "ok":
             print(f"{GREEN}success: {tool.display}{RESET}")
+        case ToolEnd(tool=tool, result=BashResult(start_error=str() as error)):
+            print(f"{RED}failure: {tool.display}: {error}{RESET}")
         case ToolEnd(tool=tool):
             print(f"{RED}failure: {tool.display}{RESET}")
         case ToolCancelled(tool=tool):

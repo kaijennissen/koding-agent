@@ -4,6 +4,7 @@ import asyncio
 import os
 import signal
 from dataclasses import dataclass
+from pathlib import Path
 from typing import ClassVar, Literal, Self
 
 from koding_agent.core.limits import MAX_OUTPUT_CHARS
@@ -18,6 +19,7 @@ class BashResult:
     stderr: str
     returncode: int | None
     timed_out: bool
+    start_error: str | None = None
 
     @classmethod
     def completed(
@@ -28,6 +30,10 @@ class BashResult:
     @classmethod
     def timeout(cls, cmd: str, stdout: str = "", stderr: str = "") -> Self:
         return cls(cmd, stdout, stderr, returncode=None, timed_out=True)
+
+    @classmethod
+    def failed_to_start(cls, cmd: str, error: str) -> Self:
+        return cls(cmd, "", "", returncode=None, timed_out=False, start_error=error)
 
     @property
     def status(self) -> Literal["ok", "failed"]:
@@ -53,6 +59,8 @@ class BashCall:
 
 def format_bash_result(result: BashResult) -> str:
     """Turn a BashResult into the text the model reads."""
+    if result.start_error is not None:
+        return f"Command `{result.cmd}` did not start: {result.start_error}"
     if result.timed_out:
         return (
             f"Command `{result.cmd}` was killed because it hit the time limit. "
@@ -75,13 +83,26 @@ def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
     return f"{text[:limit]}\n[... truncated: showing {limit} of {len(text)} characters]"
 
 
-async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
-    proc = await asyncio.create_subprocess_shell(
-        tool.cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        start_new_session=True,
-    )
+async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashResult:
+    try:
+        proc = await asyncio.create_subprocess_shell(
+            tool.cmd,
+            cwd=cwd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
+        )
+    except (
+        FileNotFoundError,
+        NotADirectoryError,
+    ):
+        if cwd.is_dir():
+            raise
+        return BashResult.failed_to_start(
+            tool.cmd,
+            f"Working directory `{cwd}` does not exist or is not a directory. "
+            "Restore it or restart the agent in an existing directory.",
+        )
     proc_id = proc.pid
 
     stdout = bytearray()

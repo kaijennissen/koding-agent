@@ -3,6 +3,7 @@
 import re
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 
@@ -264,6 +265,7 @@ class TestPlainSlashCommands:
             max_turns=5,
             command_timeout=1.0,
             skills=SkillLibrary({}),
+            cwd=Path.cwd(),
             context=None,
         )
 
@@ -331,6 +333,7 @@ class TestPlainSlashCommands:
             max_turns=5,
             command_timeout=1.0,
             skills=SkillLibrary({}),
+            cwd=Path.cwd(),
             context=None,
         )
 
