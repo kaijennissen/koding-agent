@@ -186,18 +186,31 @@ class OllamaProvider(HttpProvider):
         return {"think": self.think} if self.think is not None else {}
 
 
+def _openai_reasoning(level: str) -> dict[str, Any]:
+    return {"reasoning_effort": level}
+
+
+def _openrouter_reasoning(level: str) -> dict[str, Any]:
+    return {"reasoning": {"effort": level}}
+
+
 @dataclass(frozen=True)
 class OpenAIPreset:
     """Per-vendor values for the OpenAI chat-completions wire format."""
 
     base_url: str  # the API root, including /v1
     api_key_env: str
+    reasoning: Callable[[str], dict[str, Any]]  # a thinking level as request fields
     default_model: str | None = None  # None: the user must pass a model
 
 
 OPENAI_PRESETS: dict[str, OpenAIPreset] = {
-    "openai": OpenAIPreset("https://api.openai.com/v1", "OPENAI_API_KEY"),
-    "openrouter": OpenAIPreset("https://eu.openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "openai": OpenAIPreset(
+        "https://api.openai.com/v1", "OPENAI_API_KEY", _openai_reasoning
+    ),
+    "openrouter": OpenAIPreset(
+        "https://eu.openrouter.ai/api/v1", "OPENROUTER_API_KEY", _openrouter_reasoning
+    ),
 }
 
 
@@ -206,6 +219,12 @@ class OpenAICompatibleProvider(HttpProvider):
 
     _ENDPOINT = "/chat/completions"
     _REPLY_PATH = ("choices", 0, "message", "content")
+
+    def __init__(
+        self, *, reasoning: Callable[[str], dict[str, Any]], **kwargs: Any
+    ) -> None:
+        super().__init__(**kwargs)
+        self._reasoning = reasoning
 
     @classmethod
     def from_config(cls, cfg: ProviderConfig) -> Self:
@@ -222,11 +241,12 @@ class OpenAICompatibleProvider(HttpProvider):
             model=model,
             timeout=DEFAULT_TIMEOUT if cfg.timeout is None else cfg.timeout,
             think=cfg.think,
+            reasoning=preset.reasoning,
             headers={"Authorization": f"Bearer {token}"},
         )
 
     def _thinking(self) -> dict[str, Any]:
-        return {"reasoning": {"effort": self.think}} if self.think else {}
+        return self._reasoning(self.think) if self.think else {}
 
 
 _REGISTRY: dict[str, ProviderFactory] = {
