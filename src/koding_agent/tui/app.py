@@ -221,7 +221,7 @@ class StatusLine(Static):
                 f"turn {count} / {self.max_turns}",
                 sep,
                 self.model,
-                *((f" ({self.think})", "$text-muted") if self.think else ()),
+                *(((f" ({self.think})", "$text-muted"),) if self.think else ()),
             )
         )
 
