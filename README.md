@@ -12,7 +12,7 @@ runs it, and the output goes back to the model until it declares the task done.
 It is a learning project that can already do real work, and it has been used to
 develop itself.
 
-![koding agent start-up banner](docs/images/startup-banner.png)
+![koding agent TUI in the dark and the light theme](docs/images/tui-themes.png)
 
 > [!CAUTION]
 > **The agent runs model-written shell commands with no filtering.** A wrong or
@@ -56,8 +56,10 @@ Keep the first runs small with `-t/--max-turns`, and read the diff afterwards.
 
 ## Usage
 
-- **TUI:** conversation on the left, live tool calls on the right (yellow = running,
-  green = exit 0, red = failed or timed out, grey = cancelled). `Enter` sends,
+- **TUI:** conversation on the left, live tool calls on the right (hollow pip =
+  running, lime = exit 0, magenta = failed or timed out, grey dash = cancelled).
+  A status line above the prompt shows the turn and the model. `--theme dark`
+  (default) or `--theme light` picks the colours. `Enter` sends,
   `Ctrl+J` adds a newline, `Tab` shows or hides the tools panel, `Ctrl+C` quits.
   `/new` (alias `/clear`) or `Ctrl+N` starts a new session, cancelling a running
   turn; `Ctrl+N` keeps your typed draft. Unknown `/commands` are reported, not sent.
@@ -199,7 +201,7 @@ src/koding_agent/
   console.py        # CLI event printing and terminal colours
   banner.py
   cli.py            # argument parsing and mode selection
-  tui/              # Textual terminal UI
+  tui/              # Textual terminal UI (app.py, themes.py)
 ```
 
 The front ends (`cli`, `console`, `tui`) depend on `koding_agent.core`. Core does not
