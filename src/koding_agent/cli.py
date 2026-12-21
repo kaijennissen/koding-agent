@@ -258,6 +258,7 @@ async def run_tui(
         app = AgentApp(
             provider.complete,
             model=provider.model,
+            think=cfg.think,
             max_turns=max_turns,
             first_prompt=first_prompt,
             command_timeout=command_timeout,
