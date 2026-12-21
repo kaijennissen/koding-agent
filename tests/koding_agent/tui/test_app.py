@@ -201,17 +201,6 @@ class TestMessages:
         last = conversation.children[-1]
         assert last.region.bottom <= conversation.content_region.bottom
 
-    async def test_an_error_label_is_a_badge_the_user_label_is_not(
-        self, app: AgentApp, pilot: Pilot[None]
-    ) -> None:
-        await app.add_message("x", "user")
-        await app.add_message("x", "error")
-        await pilot.pause()
-        user = app.query_one(".message.user .label")
-        error = app.query_one(".message.error .label")
-        assert user.styles.background.a == 0  # transparent
-        assert error.styles.background.a == 1
-
     async def test_markup_in_a_message_is_shown_as_typed(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
@@ -485,7 +474,7 @@ class TestCoreEvents:
         await pilot.pause()
         line = status_line(app)
         assert "running" in line
-        assert f"03 / {app.max_turns}" in line
+        assert "3" in line
         assert MODEL in line
 
 

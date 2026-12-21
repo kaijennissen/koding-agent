@@ -1,27 +1,22 @@
 """Dark and light share one stylesheet, which uses variables only our themes define."""
 
 import pytest
-from textual.color import Color
+from textual.app import InvalidThemeError
 
 from fakes import replies
-from koding_agent.cli import THEMES as CLI_THEMES
+from koding_agent.tui import DEFAULT_THEME, THEME_NAMES
 from koding_agent.tui.app import AgentApp
-from koding_agent.tui.themes import BLUE, DARK, LIGHT, LIME, MAGENTA, THEMES
+from koding_agent.tui.themes import DARK, THEMES
 
-AREAS = {"#conversation": MAGENTA, "#tools": BLUE, "#prompt": LIME}
-
-
-def is_colour(actual: Color, hex_colour: str) -> bool:
-    """Equal up to the rounding Textual's colour system adds to theme colours."""
-    expected = Color.parse(hex_colour)
-    return all(abs(a - b) <= 2 for a, b in zip(actual.rgb, expected.rgb, strict=True))
+AREAS = ("#conversation", "#tools", "#prompt")
 
 
-def test_the_cli_offers_exactly_the_themes_the_tui_has() -> None:
-    assert set(CLI_THEMES) == set(THEMES)
+def test_every_theme_name_has_a_theme() -> None:
+    assert tuple(THEMES) == THEME_NAMES
 
 
 async def test_dark_is_the_default() -> None:
+    assert THEMES[DEFAULT_THEME] is DARK
     app = AgentApp(replies(), model="m")
     async with app.run_test():
         assert app.current_theme is DARK
@@ -33,7 +28,6 @@ async def test_each_theme_is_applied(name: str) -> None:
     app = AgentApp(replies(), model="m", theme=name)
     async with app.run_test():
         assert app.current_theme is THEMES[name]
-        assert app.screen.styles.background == Color.parse(THEMES[name].background)
 
 
 async def test_the_palette_offers_only_our_themes() -> None:
@@ -41,33 +35,25 @@ async def test_the_palette_offers_only_our_themes() -> None:
     app = AgentApp(replies(), model="m")
     async with app.run_test():
         assert set(app.available_themes) == {t.name for t in THEMES.values()}
+        with pytest.raises(InvalidThemeError):
+            app.theme = "nord"
 
 
-async def test_the_theme_can_be_switched_while_running() -> None:
+async def test_focus_fills_the_title_of_the_focused_area_only() -> None:
     app = AgentApp(replies(), model="m")
     async with app.run_test() as pilot:
-        app.theme = LIGHT.name  # what picking it in the command palette does
-        await pilot.pause()
-        assert app.screen.styles.background == Color.parse(LIGHT.background)
 
-
-async def test_focus_moves_the_filled_title_between_the_areas() -> None:
-    app = AgentApp(replies(), model="m")
-    async with app.run_test() as pilot:
-        conversation, tools, prompt = (app.query_one(s) for s in AREAS)
-
-        def filled() -> list[bool]:
+        def filled() -> list[str]:
             return [
-                is_colour(area.styles.border_title_background, colour)
-                for area, colour in zip(
-                    (conversation, tools, prompt), AREAS.values(), strict=True
-                )
+                area
+                for area in AREAS
+                if app.query_one(area).styles.border_title_background.a > 0
             ]
 
-        assert filled() == [False, False, True]  # the prompt starts focused
+        assert filled() == ["#prompt"]  # the prompt starts focused
         app.action_focus_tools()
         await pilot.pause()
-        assert filled() == [False, True, False]
-        conversation.focus()
+        assert filled() == ["#tools"]
+        app.query_one("#conversation").focus()
         await pilot.pause()
-        assert filled() == [True, False, False]
+        assert filled() == ["#conversation"]

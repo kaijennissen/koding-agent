@@ -10,7 +10,7 @@ update the widgets.
 """
 
 import contextlib
-from typing import ClassVar, Literal, assert_never
+from typing import Literal, assert_never
 
 from rich.text import Text
 from textual.app import App, ComposeResult
@@ -49,28 +49,33 @@ from koding_agent.core import (
 from koding_agent.core import (
     Message as ChatMessage,
 )
-from koding_agent.tui.themes import DEFAULT_THEME, THEMES
+from koding_agent.tui import DEFAULT_THEME
+from koding_agent.tui.themes import THEMES
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
 type Role = Literal["user", "assistant", "error"]
 
 LABELS: dict[Role, str] = {"user": "you", "assistant": "agent", "error": "error"}
+PIPS: dict[Status, str] = {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
 
 
 class MessageRow(Horizontal):
     """One message: the speaker's label in a gutter, the text beside it.
 
     Two widgets, so a wrapped or multi-line text stays indented under its first
-    line instead of running back under the label. The colours are in the app's
-    stylesheet, per role class (`user`, `assistant`, `error`); an error's label
-    is a filled badge, so it differs from the user's without a new colour.
+    line instead of running back under the label. The role class (`user`,
+    `assistant`, `error`) picks the colours; an error's label is a filled badge,
+    so it differs from the user's without a new colour.
     """
 
     DEFAULT_CSS = """
     MessageRow { height: auto; margin: 1 0 0 0; }
     MessageRow .label { width: auto; margin-right: 1; text-style: bold; }
     MessageRow .body { width: 1fr; }
-    MessageRow.error .label { padding: 0 1; }
+    MessageRow.user .label { color: $secondary; }
+    MessageRow.assistant .label { color: $primary; }
+    MessageRow.error .label { color: $ink; background: $secondary; padding: 0 1; }
+    MessageRow.error .body { color: $error; }
     """
 
     def __init__(self, text: str, role: Role) -> None:
@@ -92,13 +97,6 @@ class ToolRow(ListItem):
     CSS and tests can assert on the class.
     """
 
-    PIPS: ClassVar[dict[Status, str]] = {
-        "running": "□",
-        "ok": "■",
-        "failed": "■",
-        "cancelled": "–",
-    }
-
     DEFAULT_CSS = """
     ToolRow { layout: horizontal; height: 1; }
     ToolRow .bullet { width: 2; color: $text-muted; }
@@ -115,7 +113,7 @@ class ToolRow(ListItem):
         self.result: ToolResult | None = None  # set when the tool finishes
 
     def compose(self) -> ComposeResult:
-        yield Static(self.PIPS[self.status], classes="bullet")
+        yield Static(PIPS[self.status], classes="bullet")
         yield Static(self.tool.kind.lower(), classes="kind", markup=False)
         yield Static(self.tool.subject, classes="cmd", markup=False)
 
@@ -126,7 +124,7 @@ class ToolRow(ListItem):
         self.remove_class(self.status)
         self.add_class(status)
         self.status = status
-        self.query_one(".bullet", Static).update(self.PIPS[status])
+        self.query_one(".bullet", Static).update(PIPS[status])
 
 
 def describe(tool: ToolCall, status: Status, result: ToolResult | None) -> str:
@@ -305,10 +303,6 @@ class AgentApp(App[None]):
         border: solid $accent; border-title-color: $accent;
     }
     #prompt:focus { border-title-color: $ink; border-title-background: $accent; }
-    .user .label { color: $secondary; }
-    .assistant .label { color: $primary; }
-    .error .label { color: $ink; background: $secondary; }
-    .error .body { color: $error; }
     ToolRow.-highlight { background: $panel; }
     ListView:focus > ToolRow.-highlight { background: $primary; color: $ink; }
     ListView:focus > ToolRow.-highlight .kind,
@@ -335,14 +329,7 @@ class AgentApp(App[None]):
         theme: str = DEFAULT_THEME,
     ) -> None:
         super().__init__()
-        for available in THEMES.values():
-            self.register_theme(available)
-        self.theme = THEMES[theme].name
-        # Textual's built-in themes lack the variables our stylesheet uses, so
-        # picking one in the command palette would crash the app: drop them.
-        ours = {t.name for t in THEMES.values()}
-        for name in self.available_themes.keys() - ours:
-            self.unregister_theme(name)
+        self.install_themes(theme)
         self.context = context
         self.first_prompt = first_prompt
         self.call = call
@@ -358,6 +345,16 @@ class AgentApp(App[None]):
         return initial_messages(
             self.context, self.skills.catalog(), command_timeout=self.command_timeout
         )
+
+    def install_themes(self, name: str) -> None:
+        """Offer only our themes: Textual's built-ins lack the variables the
+        stylesheet uses, so picking one in the command palette would crash."""
+        ours = {t.name for t in THEMES.values()}
+        for builtin in self.available_themes.keys() - ours:
+            self.unregister_theme(builtin)
+        for theme in THEMES.values():
+            self.register_theme(theme)
+        self.theme = THEMES[name].name
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="main"):

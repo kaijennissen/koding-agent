@@ -37,7 +37,7 @@ from koding_agent.tui.themes import LIME
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "images" / "tui-themes.png"
 SIZE = (124, 34)
-WIDTH_PX = 2090  # as wide as the previous screenshot
+WIDTH_PX = 2090
 CHROMES = (
     "google-chrome",
     "chromium",
@@ -105,8 +105,8 @@ async def export(theme: str) -> str:
         return app.export_screenshot(title="koding agent")
 
 
-def split(dark: str, light: str) -> str:
-    """One SVG: `dark` left of the diagonal, `light` right of it."""
+def split(dark: str, light: str) -> tuple[str, float, float]:
+    """One SVG, and its size: `dark` left of the diagonal, `light` right of it."""
     box = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', dark)
     assert box, "unexpected SVG from Textual"
     w, h = float(box[1]), float(box[2])
@@ -115,7 +115,7 @@ def split(dark: str, light: str) -> str:
     def place(svg: str) -> str:
         return svg.replace("<svg ", f'<svg x="0" y="0" width="{w}" height="{h}" ', 1)
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
 <defs>
 <clipPath id="left"><polygon points="0,0 {top},0 {bottom},{h} 0,{h}"/></clipPath>
 <clipPath id="right"><polygon points="{top},0 {w},0 {w},{h} {bottom},{h}"/></clipPath>
@@ -125,6 +125,7 @@ def split(dark: str, light: str) -> str:
 <line x1="{top}" y1="0" x2="{bottom}" y2="{h}" stroke="{LIME}" stroke-width="3"/>
 </svg>
 """
+    return svg, w, h
 
 
 def find_chrome() -> str:
@@ -160,12 +161,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
 
-    svg = split(asyncio.run(export("dark")), asyncio.run(export("light")))
+    svg, w, h = split(asyncio.run(export("dark")), asyncio.run(export("light")))
     svg_path = args.out.with_suffix(".svg")
     svg_path.write_text(svg, encoding="utf-8")
-    box = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg)
-    assert box
-    to_png(svg_path, args.out, float(box[1]), float(box[2]))
+    to_png(svg_path, args.out, w, h)
     if not args.svg:
         svg_path.unlink()
     print(args.out)

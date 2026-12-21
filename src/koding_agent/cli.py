@@ -34,11 +34,9 @@ from koding_agent.core import (
     provider_names,
     run_agent,
 )
+from koding_agent.tui import DEFAULT_THEME, THEME_NAMES
 
 type Mode = Literal["headless", "plain", "tui"]
-
-# Mirrors tui.themes.THEMES; spelled out here to keep Textual off the -p path.
-THEMES = ("dark", "light")
 
 
 def positive_int(value: str) -> int:
@@ -80,8 +78,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--theme",
-        default="dark",
-        choices=THEMES,
+        default=DEFAULT_THEME,
+        choices=THEME_NAMES,
         help="colour theme of the TUI (default: %(default)s)",
     )
     parser.add_argument(
@@ -245,8 +243,8 @@ async def run_tui(
     first_prompt: str | None,
     command_timeout: float,
     skills: SkillLibrary,
+    theme: str,
     context: Context | None = None,
-    theme: str = "dark",
 ) -> None:
     from koding_agent.tui.app import AgentApp  # keeps Textual off the -p path
 

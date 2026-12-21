@@ -13,6 +13,8 @@ stylesheet; `text-muted` overrides Textual's derived value.
 
 from textual.theme import Theme
 
+from koding_agent.tui import THEME_NAMES
+
 MAGENTA, BLUE, LIME = "#FF00D4", "#006FFF", "#A9FF17"  # as in banner.py
 
 INK, INK_2, INK_RULE, INK_MUTED, INK_TEXT = (
@@ -99,5 +101,4 @@ LIGHT = Theme(
     },
 )
 
-THEMES: dict[str, Theme] = {"dark": DARK, "light": LIGHT}
-DEFAULT_THEME = "dark"
+THEMES: dict[str, Theme] = dict(zip(THEME_NAMES, (DARK, LIGHT), strict=True))
