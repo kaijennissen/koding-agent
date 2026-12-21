@@ -128,6 +128,7 @@ defaults. All modes work with every provider.
 uv run koding-agent --model <other-model> --plain
 uv run koding-agent --base-url http://other-host:11434 -p "..."
 export OPENROUTER_API_KEY=sk-or-...   # read from the environment, never from a file
+uv run koding-agent --think xhigh -p "..."          # a thinking level, if the model has one
 uv run koding-agent --provider openrouter --model <vendor/model-id> -p "..."
 ```
 

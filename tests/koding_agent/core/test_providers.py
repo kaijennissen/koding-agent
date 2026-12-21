@@ -51,6 +51,7 @@ def config(
     base_url: str | None = None,
     timeout: int | None = None,
     api_key_env_var: str | None = None,
+    think: str | None = None,
 ) -> ProviderConfig:
     return ProviderConfig(
         provider=provider,
@@ -58,6 +59,7 @@ def config(
         base_url=base_url,
         timeout=timeout,
         api_key_env_var=api_key_env_var,
+        think=think,
     )
 
 
@@ -260,6 +262,44 @@ async def test_complete_sends_the_model_and_history(
         "model": model,
         "stream": False,
         "messages": [{"role": "user", "content": "hi"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("provider", "level", "expected"),
+    [
+        ("ollama", None, {}),
+        ("ollama", "high", {"think": "high"}),
+        ("ollama", "off", {"think": "off"}),
+        ("ollama", "banana", {"think": "banana"}),
+        ("openrouter", None, {}),
+        ("openrouter", "high", {"reasoning": {"effort": "high"}}),
+        ("openrouter", "off", {"reasoning": {"effort": "off"}}),
+    ],
+    ids=[
+        "ollama-unset",
+        "ollama-high",
+        "ollama-off",
+        "ollama-unknown-level",
+        "openrouter-unset",
+        "openrouter-high",
+        "openrouter-off",
+    ],
+)
+async def test_complete_sends_the_thinking_level_only_when_asked_for(
+    seen: list[httpx2.Request],
+    provider: str,
+    level: str | None,
+    expected: dict[str, Any],
+) -> None:
+    """The level reaches the provider's own spelling, verbatim; unset sends nothing."""
+    await chat(provider, think=level)
+
+    assert json.loads(seen[0].content) == {
+        "model": "m",
+        "stream": False,
+        "messages": [{"role": "user", "content": "hi"}],
+        **expected,
     }
 
 

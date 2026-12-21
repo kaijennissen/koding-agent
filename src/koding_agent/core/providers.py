@@ -20,6 +20,7 @@ class ProviderConfig:
     base_url: str | None = None
     timeout: int | None = None
     api_key_env_var: str | None = None
+    think: str | None = None  # thinking level, passed through as the user wrote it
 
 
 class Provider(Protocol):
@@ -37,7 +38,7 @@ DEFAULT_TIMEOUT = 120  # seconds; replies are not streamed
 
 
 async def post_json(
-    *, client: AsyncClient, endpoint: str, json: dict[str, str | bool | list[Message]]
+    *, client: AsyncClient, endpoint: str, json: dict[str, Any]
 ) -> Response:
     try:
         return await client.post(endpoint, json=json)
@@ -108,12 +109,14 @@ class HttpProvider(ABC):
         base_url: str,
         model: str,
         timeout: int,
+        think: str | None = None,
         headers: dict[str, str] | None = None,
         client: AsyncClient | None = None,  # injectable, makes testing easier
     ):
         self.base_url = base_url
         self.model = model
         self.timeout = timeout
+        self.think = think
         self.client = client or AsyncClient(
             base_url=base_url, timeout=timeout, headers=headers
         )
@@ -131,12 +134,25 @@ class HttpProvider(ABC):
             raise LlmError(f"{cls.__name__} has no default model; pass --model")
         return model
 
+    def _thinking(self) -> dict[str, Any]:
+        """The request for the user's thinking level; empty when there is none.
+
+        The level goes through verbatim: models declare their own values, so a
+        wrong one comes back as the provider's own error.
+        """
+        return {}
+
     async def complete(self, messages: list[Message]) -> LlmReply:
         """Ask the model for the next reply; every failure is raised as LlmError."""
         response = await post_json(
             client=self.client,
             endpoint=self._ENDPOINT,
-            json={"model": self.model, "stream": False, "messages": messages},
+            json={
+                "model": self.model,
+                "stream": False,
+                "messages": messages,
+                **self._thinking(),
+            },
         )
         raise_for_error(response)
         return LlmReply(text=reply_text(response, *self._REPLY_PATH))
@@ -160,7 +176,13 @@ class OllamaProvider(HttpProvider):
             or cls.DEFAULT_BASE_URL,
             model=cls._model(cfg),
             timeout=DEFAULT_TIMEOUT if cfg.timeout is None else cfg.timeout,
+            think=cfg.think,
         )
+
+    def _thinking(self) -> dict[str, Any]:
+        # `think` also accepts a boolean, but `false` leaves thinking on, so only
+        # the string form reliably asks for or against thinking.
+        return {"think": self.think} if self.think is not None else {}
 
 
 @dataclass(frozen=True)
@@ -198,8 +220,12 @@ class OpenAICompatibleProvider(HttpProvider):
             base_url=cfg.base_url or preset.base_url,
             model=model,
             timeout=DEFAULT_TIMEOUT if cfg.timeout is None else cfg.timeout,
+            think=cfg.think,
             headers={"Authorization": f"Bearer {token}"},
         )
+
+    def _thinking(self) -> dict[str, Any]:
+        return {"reasoning": {"effort": self.think}} if self.think else {}
 
 
 _REGISTRY: dict[str, ProviderFactory] = {
