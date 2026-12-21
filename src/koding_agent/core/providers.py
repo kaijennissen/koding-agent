@@ -137,8 +137,9 @@ class HttpProvider(ABC):
     def _thinking(self) -> dict[str, Any]:
         """The request for the user's thinking level; empty when there is none.
 
-        The level goes through verbatim: models declare their own values, so a
-        wrong one comes back as the provider's own error.
+        The level goes through verbatim. Models declare their own values but do
+        not enforce them: an unknown level is ignored and the model falls back
+        to its own default.
         """
         return {}
 
