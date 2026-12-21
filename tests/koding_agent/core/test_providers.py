@@ -18,7 +18,6 @@ from koding_agent.core import (
     providers,
 )
 from koding_agent.core.providers import (
-    OPENAI_PRESETS,
     HttpProvider,
     OllamaProvider,
     OpenAICompatibleProvider,
@@ -276,8 +275,8 @@ async def test_complete_sends_the_model_and_history(
         ("openai", None, {}),
         ("openai", "high", {"reasoning_effort": "high"}),
         ("openrouter", None, {}),
-        ("openrouter", "high", {"reasoning": {"effort": "high"}}),
-        ("openrouter", "off", {"reasoning": {"effort": "off"}}),
+        ("openrouter", "high", {"reasoning_effort": "high"}),
+        ("openrouter", "xhigh", {"reasoning_effort": "xhigh"}),
     ],
     ids=[
         "ollama-unset",
@@ -288,7 +287,7 @@ async def test_complete_sends_the_model_and_history(
         "openai-high",
         "openrouter-unset",
         "openrouter-high",
-        "openrouter-off",
+        "openrouter-xhigh",
     ],
 )
 async def test_complete_sends_the_thinking_level_only_when_asked_for(
@@ -527,11 +526,7 @@ def make_ollama(client: AsyncClient) -> AnyProvider:
 
 def make_openai_compatible(client: AsyncClient) -> AnyProvider:
     return OpenAICompatibleProvider(
-        base_url="http://x",
-        model="v/m",
-        timeout=1,
-        reasoning=OPENAI_PRESETS["openai"].reasoning,
-        client=client,
+        base_url="http://x", model="v/m", timeout=1, client=client
     )
 
 
