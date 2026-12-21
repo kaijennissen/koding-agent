@@ -37,6 +37,9 @@ from koding_agent.core import (
 
 type Mode = Literal["headless", "plain", "tui"]
 
+# Mirrors tui.themes.THEMES; spelled out here to keep Textual off the -p path.
+THEMES = ("dark", "light")
+
 
 def positive_int(value: str) -> int:
     """argparse type: an int greater than zero."""
@@ -74,6 +77,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--plain",
         action="store_true",
         help="use the line-based REPL instead of the TUI",
+    )
+    parser.add_argument(
+        "--theme",
+        default="dark",
+        choices=THEMES,
+        help="colour theme of the TUI (default: %(default)s)",
     )
     parser.add_argument(
         "-m",
@@ -237,6 +246,7 @@ async def run_tui(
     command_timeout: float,
     skills: SkillLibrary,
     context: Context | None = None,
+    theme: str = "dark",
 ) -> None:
     from koding_agent.tui.app import AgentApp  # keeps Textual off the -p path
 
@@ -249,6 +259,7 @@ async def run_tui(
             command_timeout=command_timeout,
             skills=skills,
             context=context,
+            theme=theme,
         )
         await app.run_async()
 
@@ -301,6 +312,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         command_timeout=args.command_timeout,
                         skills=skills,
                         context=context,
+                        theme=args.theme,
                     )
                 )
     except LlmError as e:

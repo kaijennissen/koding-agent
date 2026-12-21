@@ -44,6 +44,23 @@ def test_select_mode(
 
 
 @pytest.mark.parametrize(
+    "argv,expected",
+    [
+        pytest.param([], "dark", id="default"),
+        pytest.param(["--theme", "light"], "light", id="light"),
+    ],
+)
+def test_theme(argv: list[str], expected: str) -> None:
+    assert parse_args(argv).theme == expected
+
+
+def test_unknown_theme_is_rejected() -> None:
+    with pytest.raises(SystemExit) as exc:
+        parse_args(["--theme", "neon"])
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
     "argv",
     [
         pytest.param(["-p", "x", "--plain"], id="-p+--plain"),
