@@ -1,5 +1,8 @@
 """Textual front end: conversation on the left, tool calls on the right, prompt below.
 
+The stylesheet names no colours, only theme variables (see `themes.py`), so the
+dark and the light theme share it.
+
 The app owns the conversation history and runs the core's `run_agent` as a
 worker on Textual's event loop. The core reports progress through `on_event`;
 `forward_event` turns each event into a Textual message, and the handlers
@@ -14,7 +17,9 @@ from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.message import Message
+from textual.reactive import reactive
 from textual.widgets import Footer, ListItem, ListView, Static, TextArea
 from textual.worker import WorkerCancelled
 
@@ -45,27 +50,61 @@ from koding_agent.core import (
 from koding_agent.core import (
     Message as ChatMessage,
 )
+from koding_agent.tui import DEFAULT_THEME
+from koding_agent.tui.themes import THEMES
 
 type Status = Literal["running", "ok", "failed", "cancelled"]
+type Role = Literal["user", "assistant", "error"]
+
+LABELS: dict[Role, str] = {"user": "you", "assistant": "agent", "error": "error"}
+PIPS: dict[Status, str] = {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
+
+
+class MessageRow(Horizontal):
+    """One message: the speaker's label in a gutter, the text beside it.
+
+    Two widgets, so a wrapped or multi-line text stays indented under its first
+    line instead of running back under the label. The role class (`user`,
+    `assistant`, `error`) picks the colours; an error's label is a filled badge,
+    so it differs from the user's without a new colour.
+    """
+
+    DEFAULT_CSS = """
+    MessageRow { height: auto; margin: 1 0 0 0; }
+    MessageRow .label { width: auto; margin-right: 1; text-style: bold; }
+    MessageRow .body { width: 1fr; }
+    MessageRow.user .label { color: $secondary; }
+    MessageRow.assistant .label { color: $primary; }
+    MessageRow.error .label { color: $ink; background: $secondary; padding: 0 1; }
+    MessageRow.error .body { color: $error; }
+    """
+
+    def __init__(self, text: str, role: Role) -> None:
+        super().__init__(classes=f"message {role}")
+        self.text = text
+        self.role: Role = role
+
+    def compose(self) -> ComposeResult:
+        yield Static(LABELS[self.role], classes="label", markup=False)
+        yield Static(self.text, classes="body", markup=False)
 
 
 class ToolRow(ListItem):
-    """One tool call: a coloured bullet and the command on a single line.
+    """One tool call: a status pip and the command on a single line.
 
     It is a ListItem, so the ToolPanel's ListView handles clicks and Up/Down.
-    The status is a CSS class (`running`, `ok`, `failed`, `cancelled`), so the
-    colours live in CSS and tests can assert on the class.
+    The status is a CSS class (`running`, `ok`, `failed`, `cancelled`) and also
+    picks the pip: hollow while running, filled when done. The colours live in
+    CSS and tests can assert on the class.
     """
 
     DEFAULT_CSS = """
     ToolRow { layout: horizontal; height: 1; }
-    ToolRow .bullet { width: 2; }
-    ToolRow .kind { width: auto; margin-right: 1; color: $text-muted; text-style: italic; }
+    ToolRow .bullet { width: 2; color: $text-muted; }
+    ToolRow .kind { width: auto; margin-right: 1; color: $text-muted; }
     ToolRow .cmd { width: 1fr; text-wrap: nowrap; text-overflow: ellipsis; }
-    ToolRow.running .bullet { color: yellow; }
-    ToolRow.ok .bullet { color: $success; }
-    ToolRow.failed .bullet { color: $error; }
-    ToolRow.cancelled .bullet { color: $text-muted; }
+    ToolRow.ok .bullet { color: $accent; }
+    ToolRow.failed .bullet { color: $secondary; }
     """
 
     def __init__(self, tool: ToolCall) -> None:
@@ -75,8 +114,8 @@ class ToolRow(ListItem):
         self.result: ToolResult | None = None  # set when the tool finishes
 
     def compose(self) -> ComposeResult:
-        yield Static("●", classes="bullet")
-        yield Static(self.tool.kind, classes="kind", markup=False)
+        yield Static(PIPS[self.status], classes="bullet")
+        yield Static(self.tool.kind.lower(), classes="kind", markup=False)
         yield Static(self.tool.subject, classes="cmd", markup=False)
 
     def on_mount(self) -> None:
@@ -86,6 +125,7 @@ class ToolRow(ListItem):
         self.remove_class(self.status)
         self.add_class(status)
         self.status = status
+        self.query_one(".bullet", Static).update(PIPS[status])
 
 
 def describe(tool: ToolCall, status: Status, result: ToolResult | None) -> str:
@@ -128,7 +168,7 @@ class ToolPanel(Vertical):
 
     DEFAULT_CSS = """
     ToolPanel #tool-list { height: 1fr; background: transparent; }
-    ToolPanel #details { height: 2fr; border-top: solid $secondary; }
+    ToolPanel #details { height: 2fr; border-top: solid $rule; color: $text-muted; }
     """
 
     def compose(self) -> ComposeResult:
@@ -137,7 +177,7 @@ class ToolPanel(Vertical):
             yield Static(NO_SELECTION, id="tool-details", markup=False)
 
     def on_mount(self) -> None:
-        self.border_title = "Tools"
+        self.border_title = "tools"
 
     async def add(self, row: ToolRow) -> None:
         await self.query_one("#tool-list", ListView).append(row)
@@ -153,6 +193,31 @@ class ToolPanel(Vertical):
 
     def on_list_view_highlighted(self, event: ListView.Highlighted) -> None:
         self.show(event.item if isinstance(event.item, ToolRow) else None)
+
+
+class StatusLine(Static):
+    """`■ running │ turn 04 / 10 │ model`, or `□ ready` between turns."""
+
+    turn: reactive[int | None] = reactive(None)  # zero-based; None when idle
+
+    def __init__(self, model: str, max_turns: int) -> None:
+        super().__init__(id="status")
+        self.model = model
+        self.max_turns = max_turns
+
+    def watch_turn(self, turn: int | None) -> None:
+        if turn is None:
+            state = Content.assemble(("□ ", "$text-muted"), ("ready", "bold"))
+            count = "––"
+        else:
+            state = Content.assemble(("■ ", "$accent"), ("running", "bold"))
+            count = f"{turn + 1:02d}"
+        sep = ("  │  ", "$text-muted")
+        self.update(
+            Content.assemble(
+                state, sep, f"turn {count} / {self.max_turns}", sep, self.model
+            )
+        )
 
 
 class PromptArea(TextArea):
@@ -199,10 +264,11 @@ class ToolAborted(Message):
 
 
 class TurnStarted(Message):
-    def __init__(self, turn: int, max_turns: int) -> None:
+    """The max turns are left out: the status line has them from the start."""
+
+    def __init__(self, turn: int) -> None:
         super().__init__()
         self.turn = turn
-        self.max_turns = max_turns
 
 
 class TurnFinished(Message):
@@ -219,16 +285,31 @@ class AgentApp(App[None]):
     The model call and the skill library are passed in, so tests can use fakes.
     """
 
+    # Each area keeps its brand colour as a border and a coloured title. While
+    # the area has focus the title becomes a filled label, which marks focus.
     CSS = """
     #main { height: 1fr; }
-    #conversation { width: 1fr; border: round $primary; padding: 0 1; }
-    #tools { width: 30%; min-width: 32; max-width: 80; border: round $secondary; padding: 0 1; }
+    #conversation, #tools, #prompt { border-title-style: bold; }
+    #conversation, #tools { background: $background; padding: 0 1; }
+    #conversation { width: 1fr; border: solid $secondary; border-title-color: $secondary; }
+    #tools {
+        width: 30%; min-width: 32; max-width: 80;
+        border: solid $primary; border-title-color: $primary;
+    }
     #tools.collapsed { display: none; }
-    #status { height: 1; padding: 0 1; color: $text-muted; }
-    #prompt { height: auto; min-height: 3; max-height: 10; }
-    .message { margin: 1 0 0 0; }
-    .message.user { background: $boost; padding: 0 1; }
-    .message.error { color: $error; }
+    #conversation:focus-within { border-title-color: $ink; border-title-background: $secondary; }
+    #tools:focus-within { border-title-color: $ink; border-title-background: $primary; }
+    #status { height: 1; padding: 0 1; background: $panel; color: $text-muted; }
+    #prompt {
+        height: auto; min-height: 3; max-height: 10;
+        background: $prompt-background;
+        border: solid $accent; border-title-color: $accent;
+    }
+    #prompt:focus { border-title-color: $ink; border-title-background: $accent; }
+    ToolRow.-highlight { background: $panel; }
+    ListView:focus > ToolRow.-highlight { background: $primary; color: $ink; }
+    ListView:focus > ToolRow.-highlight .kind,
+    ListView:focus > ToolRow.-highlight .cmd { color: $ink; }
     """
 
     BINDINGS = [
@@ -243,14 +324,16 @@ class AgentApp(App[None]):
         self,
         call: LlmCall,
         model: str,  # display only; the model actually called is baked into `call`
-        cwd: Path,
+        cwd: Path | None = None,
         skills: SkillLibrary = SkillLibrary({}),
         max_turns: int = DEFAULT_MAX_TURNS,
         command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
         first_prompt: str | None = None,
         context: Context | None = None,
+        theme: str = DEFAULT_THEME,
     ) -> None:
         super().__init__()
+        self.install_themes(theme)
         self.context = context
         self.first_prompt = first_prompt
         self.call = call
@@ -258,7 +341,7 @@ class AgentApp(App[None]):
         self.max_turns = max_turns
         self.command_timeout = command_timeout
         self.skills = skills
-        self.cwd = cwd
+        self.cwd = cwd or Path.cwd()
         self.messages: list[ChatMessage] = self.fresh_history()
         self.busy = False
         self.rows: dict[str, ToolRow] = {}  # tool.id -> row
@@ -271,10 +354,20 @@ class AgentApp(App[None]):
             cwd=self.cwd,
         )
 
+    def install_themes(self, name: str) -> None:
+        """Offer only our themes: Textual's built-ins lack the variables the
+        stylesheet uses, so picking one in the command palette would crash."""
+        ours = {t.name for t in THEMES.values()}
+        for builtin in self.available_themes.keys() - ours:
+            self.unregister_theme(builtin)
+        for theme in THEMES.values():
+            self.register_theme(theme)
+        self.theme = THEMES[name].name
+
     def compose(self) -> ComposeResult:
         with Horizontal(id="main"):
             conversation = VerticalScroll(id="conversation")
-            conversation.border_title = "Conversation"
+            conversation.border_title = "conversation"
             with conversation:
                 yield Static(
                     Text.from_ansi(
@@ -288,9 +381,9 @@ class AgentApp(App[None]):
                     id="banner",
                 )
             yield ToolPanel(id="tools")
-        yield Static("", id="status")
+        yield StatusLine(self.model, self.max_turns)
         prompt = PromptArea(placeholder="Send a message", id="prompt", soft_wrap=True)
-        prompt.border_title = "Message"
+        prompt.border_title = "message"
         yield prompt
         yield Footer()
 
@@ -326,8 +419,8 @@ class AgentApp(App[None]):
                 self.post_message(ToolFinished(tool, result))
             case ToolCancelled(tool):
                 self.post_message(ToolAborted(tool))
-            case TurnStart(turn, max_turns):
-                self.post_message(TurnStarted(turn, max_turns))
+            case TurnStart(turn, _):
+                self.post_message(TurnStarted(turn))
             case _:
                 assert_never(event)
 
@@ -349,18 +442,16 @@ class AgentApp(App[None]):
         self.query_one("#tools", ToolPanel).refresh_row(row)
 
     def on_turn_started(self, message: TurnStarted) -> None:
-        self.query_one("#status", Static).update(
-            f"Working… turn {message.turn + 1}/{message.max_turns}"
-        )
+        self.query_one(StatusLine).turn = message.turn
 
     def on_turn_finished(self, message: TurnFinished) -> None:
         self.busy = False
-        self.query_one("#status", Static).update("")
+        self.query_one(StatusLine).turn = None
 
-    async def add_message(self, text: str, role: str) -> None:
+    async def add_message(self, text: str, role: Role) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
-        await conversation.mount(Static(text, classes=f"message {role}", markup=False))
-        conversation.scroll_end(animate=False)
+        await conversation.mount(MessageRow(text, role))
+        conversation.scroll_end(animate=False)  # runs after the next refresh
 
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()
@@ -379,7 +470,7 @@ class AgentApp(App[None]):
             self.notify("Agent is busy…", severity="warning")  # keep the typed text
             return
         prompt.clear()
-        await self.add_message(f"> {text}", "user")
+        await self.add_message(text, "user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
@@ -411,7 +502,7 @@ class AgentApp(App[None]):
         """
         self.messages = self.fresh_history()
         self.busy = False
-        self.query_one("#status", Static).update("")
+        self.query_one(StatusLine).turn = None
         self.rows.clear()
         await self.query_one("#tool-list", ListView).clear()
         self.query_one("#tools", ToolPanel).show(None)

@@ -149,7 +149,7 @@ class OllamaProvider(HttpProvider):
     _ENDPOINT = "/api/chat"
     _REPLY_PATH = ("message", "content")
     DEFAULT_BASE_URL: ClassVar[str] = "http://localhost:11434"
-    DEFAULT_MODEL = "qwen3.8:27b-mlx"
+    DEFAULT_MODEL = "qwen4:35b-a3b-mlx-bf16"
     BASE_URL_ENV = "OLLAMA_HOST"
 
     @classmethod
