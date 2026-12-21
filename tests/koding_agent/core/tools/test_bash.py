@@ -90,6 +90,32 @@ async def test_run_bash_tool_uses_requested_working_directory(
     assert Path(result.stdout.strip()).resolve() == tmp_path.resolve()
 
 
+async def test_run_bash_tool_reports_non_directory_cwd(tmp_path: Path) -> None:
+    cwd = tmp_path / "file"
+    cwd.touch()
+
+    result = await run_bash_tool(bash("pwd"), timeout=5, cwd=cwd)
+
+    assert result.status == "failed"
+    assert f"Working directory `{cwd}` does not exist or is not a directory" in (
+        format_bash_result(result)
+    )
+    assert "did not start" in format_bash_result(result)
+
+
+async def test_run_bash_tool_does_not_hide_unrelated_launch_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def missing_shell(
+        *args: object, **kwargs: object
+    ) -> asyncio.subprocess.Process:
+        raise FileNotFoundError("missing shell")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_shell", missing_shell)
+    with pytest.raises(FileNotFoundError, match="missing shell"):
+        await run_bash_tool(bash("pwd"), timeout=5, cwd=tmp_path)
+
+
 @pytest.mark.parametrize(
     "result,present,absent",
     [

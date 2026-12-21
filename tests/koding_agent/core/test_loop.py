@@ -21,6 +21,7 @@ from koding_agent.core import (
     ToolStart,
     TurnStart,
     build_system_prompt,
+    initial_messages,
     run_agent,
 )
 from koding_agent.core.protocol import MIXED_ACTIONS_ERROR
@@ -172,9 +173,11 @@ class TestRunAgent:
         assert history[3] == user(expected)
 
     async def test_commands_run_in_the_supplied_working_directory(
-        self, history: list[Message], tmp_path: Path
+        self, tmp_path: Path
     ) -> None:
         bash = "<action><bash>pwd</bash></action>"
+        history = initial_messages(None, "", cwd=tmp_path)
+        history.append(user("task"))
 
         await run_agent(
             history,
@@ -184,7 +187,29 @@ class TestRunAgent:
             cwd=tmp_path,
         )
 
+        assert f"working directory, `{tmp_path}`" in history[0]["content"]
         assert f'stdout: "{tmp_path}\n"' in history[3]["content"]
+
+    async def test_missing_working_directory_is_reported_to_model(
+        self, tmp_path: Path, events: list[Event]
+    ) -> None:
+        cwd = tmp_path / "workspace"
+        cwd.mkdir()
+        history = initial_messages(None, "", cwd=cwd)
+        history.append(user("task"))
+        bash = "<action><bash>mv ../workspace ../renamed</bash></action>"
+        pwd = "<action><bash>pwd</bash></action>"
+
+        await run_agent(
+            history, 5, replies(bash, pwd, EXIT_DONE), NO_SKILLS, events.append, cwd=cwd
+        )
+
+        assert f"Working directory `{cwd}` does not exist" in history[5]["content"]
+        assert "did not start" in history[5]["content"]
+        assert [e.result.status for e in events if isinstance(e, ToolEnd)] == [
+            "ok",
+            "failed",
+        ]
 
     async def test_llm_error_propagates_and_the_failed_turn_adds_nothing(
         self, history: list[Message]

@@ -99,6 +99,8 @@ def describe(tool: ToolCall, status: Status, result: ToolResult | None) -> str:
     match result:
         case None:
             pass
+        case BashResult(start_error=str() as error):
+            lines.append(f"did not start: {error}")
         case BashResult(timed_out=True):
             lines.append("killed: hit the time limit")
         case BashResult(returncode=code, stdout=stdout, stderr=stderr):
