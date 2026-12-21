@@ -58,8 +58,9 @@ Keep the first runs small with `-t/--max-turns`, and read the diff afterwards.
 
 - **TUI:** conversation on the left, live tool calls on the right (hollow pip =
   running, lime = exit 0, magenta = failed or timed out, grey dash = cancelled).
-  A status line above the prompt shows the turn and the model. `--theme dark`
-  (default) or `--theme light` picks the colours. `Enter` sends,
+  A status line above the prompt shows the turn, model, and current Git branch
+  when available. The branch refreshes at the start and end of an agent run.
+  `--theme dark` (default) or `--theme light` picks the colours. `Enter` sends,
   `Ctrl+J` adds a newline, `Tab` shows or hides the tools panel, `Ctrl+C` quits.
   `/new` (alias `/clear`) or `Ctrl+N` starts a new session, cancelling a running
   turn; `Ctrl+N` keeps your typed draft. Unknown `/commands` are reported, not sent.

@@ -9,7 +9,10 @@ worker on Textual's event loop. The core reports progress through `on_event`;
 update the widgets.
 """
 
+import asyncio
 import contextlib
+import logging
+import subprocess
 from pathlib import Path
 from typing import Literal, assert_never
 
@@ -58,6 +61,30 @@ type Role = Literal["user", "assistant", "error"]
 
 LABELS: dict[Role, str] = {"user": "you", "assistant": "agent", "error": "error"}
 PIPS: dict[Status, str] = {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
+
+
+async def read_git_branch(cwd: Path) -> str | None:
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+    except FileNotFoundError, NotADirectoryError:
+        return None
+    except (OSError, subprocess.TimeoutExpired) as error:
+        logging.warning("Could not read git branch in %s: %s", cwd, error)
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
 
 
 class MessageRow(Horizontal):
@@ -202,6 +229,7 @@ class StatusLine(Static):
     """
 
     turn: reactive[int | None] = reactive(None)  # zero-based; None when idle
+    branch: reactive[str | None] = reactive(None)
 
     def __init__(self, model: str, max_turns: int, think: str | None = None) -> None:
         super().__init__(id="status")
@@ -210,12 +238,18 @@ class StatusLine(Static):
         self.max_turns = max_turns
 
     def watch_turn(self, turn: int | None) -> None:
-        if turn is None:
+        self.update_status()
+
+    def watch_branch(self, branch: str | None) -> None:
+        self.update_status()
+
+    def update_status(self) -> None:
+        if self.turn is None:
             state = Content.assemble(("□ ", "$text-muted"), ("ready", "bold"))
             count = "––"
         else:
             state = Content.assemble(("■ ", "$accent"), ("running", "bold"))
-            count = f"{turn + 1:02d}"
+            count = f"{self.turn + 1:02d}"
         sep = ("  │  ", "$text-muted")
         self.update(
             Content.assemble(
@@ -225,6 +259,7 @@ class StatusLine(Static):
                 sep,
                 self.model,
                 *(((f" ({self.think})", "$text-muted"),) if self.think else ()),
+                *((sep, f"⎇ {self.branch}") if self.branch else ()),
             )
         )
 
@@ -356,6 +391,7 @@ class AgentApp(App[None]):
         self.messages: list[ChatMessage] = self.fresh_history()
         self.busy = False
         self.rows: dict[str, ToolRow] = {}  # tool.id -> row
+        self.branch_refresh = 0
 
     def fresh_history(self) -> list[ChatMessage]:
         return initial_messages(
@@ -400,8 +436,18 @@ class AgentApp(App[None]):
 
     def on_mount(self) -> None:
         self.query_one("#prompt", PromptArea).focus()
+        self.refresh_branch()
         if self.first_prompt:  # goes through the normal submit path
             self.post_message(PromptArea.Submitted(self.first_prompt))
+
+    def refresh_branch(self) -> None:
+        self.branch_refresh += 1
+        self.run_worker(self.update_branch(self.branch_refresh), group="branch")
+
+    async def update_branch(self, generation: int) -> None:
+        branch = await read_git_branch(self.cwd)
+        if generation == self.branch_refresh:
+            self.query_one(StatusLine).branch = branch
 
     def action_toggle_tools(self) -> None:
         self.query_one("#tools").toggle_class("collapsed")
@@ -458,6 +504,7 @@ class AgentApp(App[None]):
     def on_turn_finished(self, message: TurnFinished) -> None:
         self.busy = False
         self.query_one(StatusLine).turn = None
+        self.refresh_branch()
 
     async def add_message(self, text: str, role: Role) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
@@ -484,6 +531,7 @@ class AgentApp(App[None]):
         await self.add_message(text, "user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
+        self.refresh_branch()
         self.run_worker(self.run_turn, exclusive=True, group="turn")
 
     async def run_command(self, name: str) -> None:
@@ -514,6 +562,7 @@ class AgentApp(App[None]):
         self.messages = self.fresh_history()
         self.busy = False
         self.query_one(StatusLine).turn = None
+        self.refresh_branch()
         self.rows.clear()
         await self.query_one("#tool-list", ListView).clear()
         self.query_one("#tools", ToolPanel).show(None)

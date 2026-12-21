@@ -6,6 +6,7 @@ a special model overrides `llm`.
 """
 
 import asyncio
+import subprocess
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from koding_agent.core import (
     ToolStart,
     TurnStart,
 )
+from koding_agent.tui import app as tui_app
 from koding_agent.tui.app import (
     NO_SELECTION,
     AgentApp,
@@ -146,6 +148,142 @@ class TestStatusLine:
             await pilot.pause()
             line = status_line(app)
         assert (MODEL + expected) in line
+
+
+class TestGitBranch:
+    @pytest.fixture
+    def repo(self, tmp_path: Path) -> Path:
+        subprocess.run(
+            ["git", "init", "-q", "-b", "initial", str(tmp_path)], check=True
+        )
+        return tmp_path
+
+    @staticmethod
+    def set_branch(repo: Path, branch: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(repo), "symbolic-ref", "HEAD", f"refs/heads/{branch}"],
+            check=True,
+        )
+
+    async def test_reads_branch_and_omits_unavailable_cases(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        nested = repo / "nested"
+        nested.mkdir()
+        assert await tui_app.read_git_branch(nested) == "initial"
+        assert await tui_app.read_git_branch(repo / "missing") is None
+
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "initial",
+            ],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "checkout", "-q", "--detach"], check=True
+        )
+        assert await tui_app.read_git_branch(repo) is None
+
+        outside = tmp_path.parent / f"{tmp_path.name}-outside"
+        outside.mkdir()
+        assert await tui_app.read_git_branch(outside) is None
+        monkeypatch.setenv("PATH", "")
+        assert await tui_app.read_git_branch(repo) is None
+
+    async def test_refreshes_at_start_and_end_of_run(self, repo: Path) -> None:
+        release = asyncio.Event()
+        calls = 0
+
+        async def llm(_messages: list[Message]) -> LlmReply:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                await release.wait()
+                return LlmReply(
+                    text="<action><bash>git symbolic-ref HEAD refs/heads/after</bash></action>"
+                )
+            return LlmReply(text=EXIT_HI)
+
+        app = AgentApp(llm, model=MODEL, cwd=repo)
+        async with app.run_test() as pilot:
+            await settle(app, pilot)
+            assert "⎇ initial" in status_line(app)
+            self.set_branch(repo, "before")
+            await pilot.press(*"go", "enter")
+            await wait_until(pilot, lambda: "⎇ before" in status_line(app))
+            assert app.busy
+            release.set()
+            await settle(app, pilot)
+            assert "⎇ after" in status_line(app)
+            assert not app.busy
+
+    async def test_old_lookup_cannot_overwrite_newer_result(
+        self, llm: LlmCall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        release = asyncio.Event()
+        started = asyncio.Event()
+        calls = 0
+
+        async def read_branch(_cwd: Path) -> str:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                started.set()
+                await release.wait()
+                return "old"
+            return "new"
+
+        monkeypatch.setattr(tui_app, "read_git_branch", read_branch)
+        app = AgentApp(llm, model=MODEL)
+        async with app.run_test() as pilot:
+            await started.wait()
+            app.refresh_branch()
+            await wait_until(pilot, lambda: "⎇ new" in status_line(app))
+            release.set()
+            await settle(app, pilot)
+            assert "⎇ new" in status_line(app)
+            assert "⎇ old" not in status_line(app)
+
+    async def test_hides_previous_branch_when_git_disappears(
+        self, repo: Path, llm: LlmCall, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = AgentApp(llm, model=MODEL, cwd=repo)
+        async with app.run_test() as pilot:
+            await settle(app, pilot)
+            assert "⎇ initial" in status_line(app)
+            monkeypatch.setenv("PATH", "")
+            app.refresh_branch()
+            await settle(app, pilot)
+            assert "⎇" not in status_line(app)
+
+    async def test_new_session_refreshes_after_cancelling_a_tool(
+        self, repo: Path
+    ) -> None:
+        command = "git symbolic-ref HEAD refs/heads/cancelled; touch changed; sleep 30"
+        app = AgentApp(
+            replies(f"<action><bash>{command}</bash></action>"),
+            model=MODEL,
+            cwd=repo,
+        )
+        async with app.run_test() as pilot:
+            await settle(app, pilot)
+            assert "⎇ initial" in status_line(app)
+            await pilot.press(*"go", "enter")
+            await wait_until(pilot, lambda: (repo / "changed").exists())
+            await submit(app, pilot, "/new")
+            assert "⎇ cancelled" in status_line(app)
+            assert is_idle(app)
 
 
 class TestLayout:
