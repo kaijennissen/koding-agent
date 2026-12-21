@@ -196,13 +196,17 @@ class ToolPanel(Vertical):
 
 
 class StatusLine(Static):
-    """`■ running │ turn 04 / 10 │ model`, or `□ ready` between turns."""
+    """`■ running │ turn 04 / 10 │ model (high)`, or `□ ready` between turns.
+
+    The level in brackets is left out when the run has none.
+    """
 
     turn: reactive[int | None] = reactive(None)  # zero-based; None when idle
 
-    def __init__(self, model: str, max_turns: int) -> None:
+    def __init__(self, model: str, max_turns: int, think: str | None = None) -> None:
         super().__init__(id="status")
         self.model = model
+        self.think = think
         self.max_turns = max_turns
 
     def watch_turn(self, turn: int | None) -> None:
@@ -215,7 +219,12 @@ class StatusLine(Static):
         sep = ("  │  ", "$text-muted")
         self.update(
             Content.assemble(
-                state, sep, f"turn {count} / {self.max_turns}", sep, self.model
+                state,
+                sep,
+                f"turn {count} / {self.max_turns}",
+                sep,
+                self.model,
+                *(((f" ({self.think})", "$text-muted"),) if self.think else ()),
             )
         )
 
@@ -324,6 +333,7 @@ class AgentApp(App[None]):
         self,
         call: LlmCall,
         model: str,  # display only; the model actually called is baked into `call`
+        think: str | None = None,  # display only, like `model`
         cwd: Path | None = None,
         skills: SkillLibrary = SkillLibrary({}),
         max_turns: int = DEFAULT_MAX_TURNS,
@@ -338,6 +348,7 @@ class AgentApp(App[None]):
         self.first_prompt = first_prompt
         self.call = call
         self.model = model
+        self.think = think
         self.max_turns = max_turns
         self.command_timeout = command_timeout
         self.skills = skills
@@ -381,7 +392,7 @@ class AgentApp(App[None]):
                     id="banner",
                 )
             yield ToolPanel(id="tools")
-        yield StatusLine(self.model, self.max_turns)
+        yield StatusLine(self.model, self.max_turns, self.think)
         prompt = PromptArea(placeholder="Send a message", id="prompt", soft_wrap=True)
         prompt.border_title = "message"
         yield prompt

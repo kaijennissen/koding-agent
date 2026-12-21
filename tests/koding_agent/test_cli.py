@@ -122,6 +122,13 @@ def test_provider_flags() -> None:
     )
 
 
+def test_think_flag_is_passed_through_unchanged() -> None:
+    """Levels belong to the model, so no value is rejected before the request."""
+    assert parse_args([]).think is None
+    assert parse_args(["--think", "xhigh"]).think == "xhigh"
+    assert parse_args(["--think", "banana"]).think == "banana"
+
+
 def test_unknown_provider_is_rejected() -> None:
     with pytest.raises(SystemExit) as exc:
         parse_args(["--provider", "nope"])

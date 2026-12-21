@@ -130,6 +130,24 @@ def row_for(app: AgentApp, id: str) -> ToolRow:
 # --- layout and prompt ---------------------------------------------------
 
 
+class TestStatusLine:
+    @pytest.mark.parametrize(
+        ("think", "expected"),
+        [
+            pytest.param("high", " (high)", id="level"),
+            pytest.param(None, "", id="none"),
+        ],
+    )
+    async def test_shows_the_thinking_level_after_the_model(
+        self, llm: LlmCall, think: str | None, expected: str
+    ) -> None:
+        app = AgentApp(llm, model=MODEL, think=think)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            line = status_line(app)
+        assert (MODEL + expected) in line
+
+
 class TestLayout:
     async def test_banner_opens_the_conversation_and_prompt_has_focus(
         self, app: AgentApp, pilot: Pilot[None]

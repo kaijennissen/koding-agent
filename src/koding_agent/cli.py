@@ -129,6 +129,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "for openai and openrouter (default: the provider's own; ollama: $OLLAMA_HOST)",
     )
     parser.add_argument(
+        "--think",
+        metavar="LEVEL",
+        help="thinking level for the model, passed on as written; which levels exist is "
+        "the model's choice (e.g. low, high, xhigh for the default ollama model)",
+    )
+    parser.add_argument(
         "--api-key-env",
         metavar="NAME",
         help="name of the environment variable holding the API key "
@@ -257,6 +263,7 @@ async def run_tui(
         app = AgentApp(
             provider.complete,
             model=provider.model,
+            think=cfg.think,
             max_turns=max_turns,
             first_prompt=first_prompt,
             command_timeout=command_timeout,
@@ -279,6 +286,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
         base_url=args.base_url,
         timeout=args.timeout,
         api_key_env_var=args.api_key_env,
+        think=args.think,
     )
     try:  # provider setup errors (bad model, missing key) end the run cleanly
         match select_mode(args):
