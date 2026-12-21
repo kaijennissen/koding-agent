@@ -12,7 +12,7 @@ runs it, and the output goes back to the model until it declares the task done.
 It is a learning project that can already do real work, and it has been used to
 develop itself.
 
-![koding agent start-up banner](docs/images/startup-banner.png)
+![koding agent TUI in the dark and the light theme](docs/images/tui-themes.png)
 
 > [!CAUTION]
 > **The agent runs model-written shell commands with no filtering.** A wrong or
