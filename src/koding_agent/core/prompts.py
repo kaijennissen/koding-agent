@@ -1,5 +1,7 @@
 """System prompt templates and construction."""
 
+from pathlib import Path
+
 from koding_agent.core.context import Context
 from koding_agent.core.limits import DEFAULT_COMMAND_TIMEOUT, MAX_OUTPUT_CHARS
 from koding_agent.core.llm import Message
@@ -12,7 +14,7 @@ Always explore your environment first. You're running on a computer and have acc
 How the harness works:
 - A turn is one reply from you and one reply from the harness. Every turn re-sends the whole conversation, so fewer turns and smaller outputs are cheaper.
 - Several <bash> tags in one action run concurrently, and all results come back together in the next message. Use this for commands that don't depend on each other's output, like reading several files or running the tests and the linter. If a command needs the output of another, or two commands write the same files, put them in separate turns. A failing command does not stop the others.
-- Each command runs in a fresh shell. `cd` and `export` do not carry over to the next command. Use absolute paths, or `cd dir && cmd` within one command.
+- Every command starts in the working directory, `{cwd}`, in a fresh shell. Use paths relative to it. `cd` and `export` do not carry over to the next command, so use `cd dir && cmd` only when a command needs another directory.
 - Limits: a command is killed after {command_timeout:g}s, and stdout and stderr are each cut after the first {max_output_chars} characters (a marker tells you when). So use `head`, `grep` and `wc -l` instead of dumping large files, and don't start servers, watchers or interactive programs.
 - A reply that is not a valid <action> costs a turn. The harness sends back an error and you retry.
 - <exit> ends your turn and shows your answer to the user, who may reply. If you need clarification, ask it there.
@@ -83,9 +85,13 @@ def build_system_prompt(
     skill_catalog: str = "",
     *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
+    cwd: Path | None = None,
 ) -> str:
+    # Commands inherit the agent's working directory, so that is the one to name.
     prompt = SYSTEM_PROMPT_TEMPLATE.format(
-        command_timeout=command_timeout, max_output_chars=MAX_OUTPUT_CHARS
+        command_timeout=command_timeout,
+        max_output_chars=MAX_OUTPUT_CHARS,
+        cwd=cwd or Path.cwd(),
     )
     if skill_catalog:
         prompt += f"\n\n{SKILLS_PROMPT}\n{skill_catalog}\n"
