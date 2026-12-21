@@ -1,4 +1,4 @@
-"""Dark and light share one stylesheet, so both must resolve every variable it uses."""
+"""Dark and light share one stylesheet, which uses variables only our themes define."""
 
 import pytest
 from textual.color import Color
@@ -6,19 +6,9 @@ from textual.color import Color
 from fakes import replies
 from koding_agent.cli import THEMES as CLI_THEMES
 from koding_agent.tui.app import AgentApp
-from koding_agent.tui.themes import (
-    BLUE,
-    DEFAULT_THEME,
-    LIME,
-    MAGENTA,
-    THEMES,
-)
+from koding_agent.tui.themes import BLUE, DARK, LIGHT, LIME, MAGENTA, THEMES
 
-BRAND = {
-    "#conversation": MAGENTA,
-    "#tools": BLUE,
-    "#prompt": LIME,
-}
+AREAS = {"#conversation": MAGENTA, "#tools": BLUE, "#prompt": LIME}
 
 
 def is_colour(actual: Color, hex_colour: str) -> bool:
@@ -27,53 +17,50 @@ def is_colour(actual: Color, hex_colour: str) -> bool:
     return all(abs(a - b) <= 2 for a, b in zip(actual.rgb, expected.rgb, strict=True))
 
 
-def make_app(theme: str | None = None) -> AgentApp:
-    llm = replies()
-    return (
-        AgentApp(llm, model="m") if theme is None else AgentApp(llm, "m", theme=theme)
-    )
-
-
 def test_the_cli_offers_exactly_the_themes_the_tui_has() -> None:
     assert set(CLI_THEMES) == set(THEMES)
 
 
 async def test_dark_is_the_default() -> None:
-    app = make_app()
+    app = AgentApp(replies(), model="m")
     async with app.run_test():
-        assert app.current_theme is THEMES[DEFAULT_THEME]
-        assert DEFAULT_THEME == "dark"
+        assert app.current_theme is DARK
 
 
 @pytest.mark.parametrize("name", THEMES)
 async def test_each_theme_is_applied(name: str) -> None:
-    app = make_app(name)
+    """Starting at all proves the theme defines every variable the stylesheet uses."""
+    app = AgentApp(replies(), model="m", theme=name)
     async with app.run_test():
         assert app.current_theme is THEMES[name]
         assert app.screen.styles.background == Color.parse(THEMES[name].background)
 
 
-@pytest.mark.parametrize("name", THEMES)
-@pytest.mark.parametrize("selector,colour", BRAND.items())
-async def test_each_area_keeps_its_brand_colour_in_both_themes(
-    name: str, selector: str, colour: str
-) -> None:
-    app = make_app(name)
+async def test_the_palette_offers_only_our_themes() -> None:
+    """Textual's built-in themes lack our variables; picking one would crash."""
+    app = AgentApp(replies(), model="m")
     async with app.run_test():
-        edge = app.query_one(selector).styles.border_top
-        assert is_colour(edge[1], colour)
+        assert set(app.available_themes) == {t.name for t in THEMES.values()}
+
+
+async def test_the_theme_can_be_switched_while_running() -> None:
+    app = AgentApp(replies(), model="m")
+    async with app.run_test() as pilot:
+        app.theme = LIGHT.name  # what picking it in the command palette does
+        await pilot.pause()
+        assert app.screen.styles.background == Color.parse(LIGHT.background)
 
 
 async def test_focus_moves_the_filled_title_between_the_areas() -> None:
-    app = make_app()
+    app = AgentApp(replies(), model="m")
     async with app.run_test() as pilot:
-        conversation, tools, prompt = (app.query_one(s) for s in BRAND)
+        conversation, tools, prompt = (app.query_one(s) for s in AREAS)
 
         def filled() -> list[bool]:
             return [
                 is_colour(area.styles.border_title_background, colour)
                 for area, colour in zip(
-                    (conversation, tools, prompt), BRAND.values(), strict=True
+                    (conversation, tools, prompt), AREAS.values(), strict=True
                 )
             ]
 

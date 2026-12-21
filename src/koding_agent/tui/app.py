@@ -263,10 +263,11 @@ class ToolAborted(Message):
 
 
 class TurnStarted(Message):
-    def __init__(self, turn: int, max_turns: int) -> None:
+    """The max turns are left out: the status line has them from the start."""
+
+    def __init__(self, turn: int) -> None:
         super().__init__()
         self.turn = turn
-        self.max_turns = max_turns
 
 
 class TurnFinished(Message):
@@ -337,6 +338,11 @@ class AgentApp(App[None]):
         for available in THEMES.values():
             self.register_theme(available)
         self.theme = THEMES[theme].name
+        # Textual's built-in themes lack the variables our stylesheet uses, so
+        # picking one in the command palette would crash the app: drop them.
+        ours = {t.name for t in THEMES.values()}
+        for name in self.available_themes.keys() - ours:
+            self.unregister_theme(name)
         self.context = context
         self.first_prompt = first_prompt
         self.call = call
@@ -408,8 +414,8 @@ class AgentApp(App[None]):
                 self.post_message(ToolFinished(tool, result))
             case ToolCancelled(tool):
                 self.post_message(ToolAborted(tool))
-            case TurnStart(turn, max_turns):
-                self.post_message(TurnStarted(turn, max_turns))
+            case TurnStart(turn, _):
+                self.post_message(TurnStarted(turn))
             case _:
                 assert_never(event)
 
@@ -440,8 +446,7 @@ class AgentApp(App[None]):
     async def add_message(self, text: str, role: Role) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
         await conversation.mount(MessageRow(text, role))
-        # A row's height is only known after the next layout pass.
-        conversation.call_after_refresh(conversation.scroll_end, animate=False)
+        conversation.scroll_end(animate=False)  # runs after the next refresh
 
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()

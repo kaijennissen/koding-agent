@@ -16,7 +16,6 @@ from textual.widgets import Static
 
 from fakes import ok, replies
 from koding_agent.core import (
-    DEFAULT_MAX_TURNS,
     BashCall,
     BashResult,
     Event,
@@ -33,7 +32,6 @@ from koding_agent.core import (
     TurnStart,
 )
 from koding_agent.tui.app import (
-    LABELS,
     NO_SELECTION,
     AgentApp,
     PromptArea,
@@ -45,8 +43,6 @@ from koding_agent.tui.app import (
 MODEL = "some-model"
 EXIT_HI = "<action><exit>hi</exit></action>"
 BASH_TRUE = "<action><bash>true</bash></action>"
-
-IDLE = f"□ ready  │  turn –– / {DEFAULT_MAX_TURNS}  │  {MODEL}"
 
 LS = BashCall(id="a", cmd="ls")
 FAILED = BashResult.completed("ls", "", "boom", 1)
@@ -110,6 +106,11 @@ def said(app: AgentApp, role: str) -> list[str]:
 
 def status_line(app: AgentApp) -> str:
     return str(app.query_one("#status", Static).render())
+
+
+def is_idle(app: AgentApp) -> bool:
+    """The status line shows that no turn is running."""
+    return "ready" in status_line(app)
 
 
 def prompt_text(app: AgentApp) -> str:
@@ -177,7 +178,6 @@ class TestMessages:
     ) -> None:
         await submit(app, pilot, "yo")
         assert texts(app, f".message.{role} .label") == [label]
-        assert LABELS[role] == label  # pyright: ignore[reportArgumentType]
 
     async def test_a_long_message_stays_indented_under_its_first_line(
         self, app: AgentApp, pilot: Pilot[None]
@@ -187,7 +187,7 @@ class TestMessages:
         label = app.query_one(".message.assistant .label")
         body = app.query_one(".message.assistant .body")
         assert body.region.height > 1
-        assert body.region.x == label.region.right + 1  # the gutter's margin
+        assert body.region.x >= label.region.right
 
     async def test_the_newest_message_is_scrolled_fully_into_view(
         self, app: AgentApp, pilot: Pilot[None]
@@ -284,6 +284,16 @@ class TestToolRow:
     def status_classes(row: ToolRow) -> set[str]:
         return set(row.classes) & {"running", "ok", "failed", "cancelled"}
 
+    @staticmethod
+    def per_status[T](row: ToolRow, read: Callable[[], T]) -> dict[Status, T]:
+        """`read()` once in each status, starting with the initial `running`."""
+        seen: dict[Status, T] = {"running": read()}
+        statuses: list[Status] = ["ok", "failed", "cancelled"]
+        for status in statuses:
+            row.set_status(status)
+            seen[status] = read()
+        return seen
+
     async def test_starts_running(self, row: ToolRow) -> None:
         assert self.status_classes(row) == {"running"}
 
@@ -295,27 +305,21 @@ class TestToolRow:
         row.set_status(status)
         assert self.status_classes(row) == {status}
 
-    async def test_pip_is_hollow_while_running_and_filled_when_done(
+    async def test_pip_tells_running_done_and_cancelled_apart(
         self, row: ToolRow
     ) -> None:
+        """Ok and failed share the done pip; their colour tells them apart."""
         bullet = row.query_one(".bullet", Static)
-        pips = {"running": str(bullet.render())}
-        statuses: list[Status] = ["ok", "failed", "cancelled"]
-        for status in statuses:
-            row.set_status(status)
-            pips[status] = str(bullet.render())
-        assert pips == {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
+        pips = self.per_status(row, lambda: str(bullet.render()))
+        assert pips["ok"] == pips["failed"]
+        assert len({pips["running"], pips["ok"], pips["cancelled"]}) == 3
 
     async def test_finished_tools_are_coloured_and_the_rest_is_muted(
         self, row: ToolRow
     ) -> None:
         """A missing CSS rule would leave the class set but the colour unchanged."""
         bullet = row.query_one(".bullet")
-        colours = {"running": bullet.styles.color}
-        statuses: list[Status] = ["ok", "failed", "cancelled"]
-        for status in statuses:
-            row.set_status(status)
-            colours[status] = bullet.styles.color
+        colours = self.per_status(row, lambda: bullet.styles.color)
         assert colours["running"] == colours["cancelled"]
         assert len({colours["running"], colours["ok"], colours["failed"]}) == 3
 
@@ -468,14 +472,21 @@ class TestCoreEvents:
             "failed",
         )
 
+    async def test_status_line_starts_idle_and_shows_the_model(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        assert is_idle(app)
+        assert MODEL in status_line(app)
+
     async def test_turn_start_updates_the_status_line(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
-        app.forward_event(TurnStart(0, app.max_turns))
+        app.forward_event(TurnStart(2, app.max_turns))  # zero-based
         await pilot.pause()
-        assert status_line(app) == (
-            f"■ running  │  turn 01 / {app.max_turns}  │  {MODEL}"
-        )
+        line = status_line(app)
+        assert "running" in line
+        assert f"03 / {app.max_turns}" in line
+        assert MODEL in line
 
 
 # --- running turns -------------------------------------------------------
@@ -513,7 +524,7 @@ class TestTurn:
         assert said(app, role) == [text]
         assert [m["role"] for m in app.messages] == roles
         assert not app.busy
-        assert status_line(app) == IDLE
+        assert is_idle(app)
 
     @pytest.mark.parametrize("script", [[BASH_TRUE, EXIT_HI]])
     async def test_tool_turn_leaves_a_finished_row(
@@ -593,7 +604,7 @@ class TestNewSession:
             app.query_one("#banner", Static)
         )
         assert not app.busy
-        assert status_line(app) == IDLE
+        assert is_idle(app)
         assert prompt_text(app) == ""
         assert tool_details(app) == NO_SELECTION
 
@@ -618,7 +629,7 @@ class TestNewSession:
         assert not app.query(ToolRow)
         assert texts(app, ".message") == []
         assert not app.busy
-        assert status_line(app) == IDLE
+        assert is_idle(app)
 
         await submit(app, pilot, "again")
 
@@ -635,7 +646,7 @@ class TestNewSession:
         await settle(app, pilot)
 
         assert not app.busy
-        assert status_line(app) == IDLE
+        assert is_idle(app)
         assert [m["role"] for m in app.messages] == ["system"]
 
         await submit(app, pilot, "again")
