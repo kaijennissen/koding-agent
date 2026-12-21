@@ -10,6 +10,7 @@ update the widgets.
 """
 
 import contextlib
+from pathlib import Path
 from typing import Literal, assert_never
 
 from rich.text import Text
@@ -138,6 +139,8 @@ def describe(tool: ToolCall, status: Status, result: ToolResult | None) -> str:
     match result:
         case None:
             pass
+        case BashResult(start_error=str() as error):
+            lines.append(f"did not start: {error}")
         case BashResult(timed_out=True):
             lines.append("killed: hit the time limit")
         case BashResult(returncode=code, stdout=stdout, stderr=stderr):
@@ -321,6 +324,7 @@ class AgentApp(App[None]):
         self,
         call: LlmCall,
         model: str,  # display only; the model actually called is baked into `call`
+        cwd: Path | None = None,
         skills: SkillLibrary = SkillLibrary({}),
         max_turns: int = DEFAULT_MAX_TURNS,
         command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
@@ -337,13 +341,17 @@ class AgentApp(App[None]):
         self.max_turns = max_turns
         self.command_timeout = command_timeout
         self.skills = skills
+        self.cwd = cwd or Path.cwd()
         self.messages: list[ChatMessage] = self.fresh_history()
         self.busy = False
         self.rows: dict[str, ToolRow] = {}  # tool.id -> row
 
     def fresh_history(self) -> list[ChatMessage]:
         return initial_messages(
-            self.context, self.skills.catalog(), command_timeout=self.command_timeout
+            self.context,
+            self.skills.catalog(),
+            command_timeout=self.command_timeout,
+            cwd=self.cwd,
         )
 
     def install_themes(self, name: str) -> None:
@@ -512,6 +520,7 @@ class AgentApp(App[None]):
                 skills=self.skills,
                 on_event=self.forward_event,
                 command_timeout=self.command_timeout,
+                cwd=self.cwd,
             )
             await self.add_message(answer, "assistant")
         except (LlmError, OutOfTurns) as e:

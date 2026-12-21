@@ -38,6 +38,11 @@ PDF = SkillCall(id="2", name="pdf")
             f"{RED}failure: Bash: ls",
             id="timeout",
         ),
+        pytest.param(
+            ToolEnd(LS, BashResult.failed_to_start("ls", "workspace missing")),
+            f"{RED}failure: Bash: ls: workspace missing",
+            id="start-error",
+        ),
         pytest.param(ToolCancelled(LS), f"{RED}cancelled: Bash: ls", id="cancelled"),
         # tool-agnostic: a skill goes through the same arms
         pytest.param(ToolStart(PDF), f"{YELLOW}running: Skill: pdf", id="skill-start"),
