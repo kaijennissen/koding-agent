@@ -32,7 +32,7 @@ def bash(cmd: str) -> BashCall:
 async def test_run_bash_tool_keeps_streams_apart(
     cmd: str, stdout: str, stderr: str, returncode: int
 ) -> None:
-    result = await run_bash_tool(bash(cmd), timeout=5)
+    result = await run_bash_tool(bash(cmd), timeout=5, cwd=Path.cwd())
 
     assert result == BashResult.completed(cmd, stdout, stderr, returncode)
 
@@ -40,7 +40,7 @@ async def test_run_bash_tool_keeps_streams_apart(
 async def test_run_bash_tool_times_out() -> None:
     start = time.monotonic()
 
-    result = await run_bash_tool(bash("sleep 5"), timeout=0.1)
+    result = await run_bash_tool(bash("sleep 5"), timeout=0.1, cwd=Path.cwd())
 
     assert result == BashResult.timeout("sleep 5")
     assert time.monotonic() - start < 1
@@ -48,7 +48,9 @@ async def test_run_bash_tool_times_out() -> None:
 
 async def test_run_bash_tool_timeout_keeps_partial_output() -> None:
     """Output printed before the kill is the best clue to why a command hung."""
-    result = await run_bash_tool(bash("echo partial; sleep 5"), timeout=0.2)
+    result = await run_bash_tool(
+        bash("echo partial; sleep 5"), timeout=0.2, cwd=Path.cwd()
+    )
 
     assert result.timed_out
     assert "partial" in result.stdout
@@ -57,7 +59,9 @@ async def test_run_bash_tool_timeout_keeps_partial_output() -> None:
 async def test_run_bash_tool_timeout_holds_when_a_child_keeps_the_pipe_open() -> None:
     """A child outside the process group must not stretch the time limit."""
     start = time.monotonic()
-    result = await run_bash_tool(bash("setsid sleep 3 & echo hi; sleep 3"), timeout=0.2)
+    result = await run_bash_tool(
+        bash("setsid sleep 3 & echo hi; sleep 3"), timeout=0.2, cwd=Path.cwd()
+    )
 
     assert time.monotonic() - start < 0.2 + KILL_GRACE + 0.5
     assert result.timed_out
@@ -68,10 +72,22 @@ async def test_run_bash_tool_timeout_kills_child_processes(tmp_path: Path) -> No
     """Killing only the shell would leave its children running unseen."""
     marker = tmp_path / "marker"
 
-    await run_bash_tool(bash(f"(sleep 0.3; touch {marker}) & wait"), timeout=0.1)
+    await run_bash_tool(
+        bash(f"(sleep 0.3; touch {marker}) & wait"),
+        timeout=0.1,
+        cwd=Path.cwd(),
+    )
     await asyncio.sleep(0.5)
 
     assert not marker.exists()
+
+
+async def test_run_bash_tool_uses_requested_working_directory(
+    tmp_path: Path,
+) -> None:
+    result = await run_bash_tool(bash("pwd"), timeout=5, cwd=tmp_path)
+
+    assert Path(result.stdout.strip()).resolve() == tmp_path.resolve()
 
 
 @pytest.mark.parametrize(

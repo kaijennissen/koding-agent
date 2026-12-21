@@ -9,6 +9,7 @@ the model emits <exit>, or with OutOfTurns when the turn budget runs out.
 import asyncio
 import uuid
 from functools import partial
+from pathlib import Path
 
 from koding_agent.core.events import OnEvent, TurnStart, emit, ignore_event, run_tool
 from koding_agent.core.limits import DEFAULT_COMMAND_TIMEOUT
@@ -47,6 +48,7 @@ async def run_agent(
     on_event: OnEvent = ignore_event,
     *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
+    cwd: Path,
 ) -> tuple[str, list[Message]]:
     for turn in range(max_turns):
         emit(on_event, TurnStart(turn, max_turns))
@@ -88,7 +90,7 @@ async def run_agent(
             # One or more commands, run concurrently; every result is fed
             # back together in a single observation message.
             bash_calls = [BashCall(id=create_uuid(), cmd=cmd) for cmd in action["bash"]]
-            bash_fn = partial(run_bash_tool, timeout=command_timeout)
+            bash_fn = partial(run_bash_tool, timeout=command_timeout, cwd=cwd)
             bash_results = await asyncio.gather(
                 *(
                     run_tool(bash_call, tool_fn=bash_fn, on_event=on_event)

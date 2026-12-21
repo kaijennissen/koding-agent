@@ -85,13 +85,12 @@ def build_system_prompt(
     skill_catalog: str = "",
     *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
-    cwd: Path | None = None,
+    cwd: Path,
 ) -> str:
-    # Commands inherit the agent's working directory, so that is the one to name.
     prompt = SYSTEM_PROMPT_TEMPLATE.format(
         command_timeout=command_timeout,
         max_output_chars=MAX_OUTPUT_CHARS,
-        cwd=cwd or Path.cwd(),
+        cwd=cwd,
     )
     if skill_catalog:
         prompt += f"\n\n{SKILLS_PROMPT}\n{skill_catalog}\n"
@@ -105,9 +104,10 @@ def initial_messages(
     skill_catalog: str,
     *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
+    cwd: Path,
 ) -> list[Message]:
     """The history a new conversation starts from: the system prompt."""
     prompt = build_system_prompt(
-        context, skill_catalog, command_timeout=command_timeout
+        context, skill_catalog, command_timeout=command_timeout, cwd=cwd
     )
     return [{"role": "system", "content": prompt}]

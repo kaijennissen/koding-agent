@@ -35,6 +35,7 @@ ECHO_OBSERVATION = format_bash_result(BashResult.completed("echo hi", "hi\n", ""
 PDF = Skill("pdf", "Work with PDFs", "Use pdftotext.", Path("/skills/pdf"))
 SKILLS = SkillLibrary({"pdf": PDF})
 NO_SKILLS = SkillLibrary({})
+CWD = Path.cwd()
 
 
 def assistant(content: str) -> Message:
@@ -63,7 +64,7 @@ def tool_log(events: list[Event]) -> list[tuple[str, str]]:
 
 @pytest.fixture
 def history() -> list[Message]:
-    return [{"role": "system", "content": build_system_prompt()}, user("task")]
+    return [{"role": "system", "content": build_system_prompt(cwd=CWD)}, user("task")]
 
 
 class TestRunAgent:
@@ -101,7 +102,7 @@ class TestRunAgent:
         before = list(history)
 
         result, messages = await run_agent(
-            history, max_turns, replies(*script), NO_SKILLS
+            history, max_turns, replies(*script), NO_SKILLS, cwd=CWD
         )
 
         assert result == answer
@@ -116,7 +117,9 @@ class TestRunAgent:
         with pytest.raises(
             OutOfTurns, match=r"^Ran out of turns \(2\) without an <exit> action\.$"
         ):
-            await run_agent(history, 2, replies(BASH_ECHO, BASH_ECHO), NO_SKILLS)
+            await run_agent(
+                history, 2, replies(BASH_ECHO, BASH_ECHO), NO_SKILLS, cwd=CWD
+            )
 
         assert history == before + [assistant(BASH_ECHO), user(ECHO_OBSERVATION)] * 2
 
@@ -132,7 +135,12 @@ class TestRunAgent:
         bash = f"<action><bash>{slow}</bash><bash>{fast}</bash></action>"
         async with asyncio.timeout(5):
             await run_agent(
-                history, 5, replies(bash, EXIT_DONE), NO_SKILLS, events.append
+                history,
+                5,
+                replies(bash, EXIT_DONE),
+                NO_SKILLS,
+                events.append,
+                cwd=CWD,
             )
 
         assert tool_log(events) == [
@@ -158,9 +166,25 @@ class TestRunAgent:
                 replies(bash, EXIT_DONE),
                 NO_SKILLS,
                 command_timeout=0.1,
+                cwd=CWD,
             )
 
         assert history[3] == user(expected)
+
+    async def test_commands_run_in_the_supplied_working_directory(
+        self, history: list[Message], tmp_path: Path
+    ) -> None:
+        bash = "<action><bash>pwd</bash></action>"
+
+        await run_agent(
+            history,
+            5,
+            replies(bash, EXIT_DONE),
+            NO_SKILLS,
+            cwd=tmp_path,
+        )
+
+        assert f'stdout: "{tmp_path}\n"' in history[3]["content"]
 
     async def test_llm_error_propagates_and_the_failed_turn_adds_nothing(
         self, history: list[Message]
@@ -169,7 +193,7 @@ class TestRunAgent:
         call = replies(BASH_ECHO, LlmError("model down"))
 
         with pytest.raises(LlmError, match="model down"):
-            await run_agent(history, 5, call, NO_SKILLS)
+            await run_agent(history, 5, call, NO_SKILLS, cwd=CWD)
 
         assert history[2:] == [assistant(BASH_ECHO), user(ECHO_OBSERVATION)]
 
@@ -182,7 +206,7 @@ class TestRunAgent:
 
         bash = f"<action><bash>{a}</bash><bash>{b}</bash></action>"
         task = asyncio.create_task(
-            run_agent(history, 5, replies(bash), NO_SKILLS, events.append)
+            run_agent(history, 5, replies(bash), NO_SKILLS, events.append, cwd=CWD)
         )
         async with asyncio.timeout(1):
             while len(tool_log(events)) < 2:  # both tools have started
@@ -210,7 +234,7 @@ class TestSkillTurn:
         skill = "<action><skill>pdf</skill></action>"
         expected = format_skill_result(SkillResult("pdf", PDF, ("pdf",)))
 
-        await run_agent(history, 5, replies(skill, EXIT_DONE), SKILLS)
+        await run_agent(history, 5, replies(skill, EXIT_DONE), SKILLS, cwd=CWD)
 
         assert history[2:] == [assistant(skill), user(expected), assistant(EXIT_DONE)]
 
@@ -219,7 +243,14 @@ class TestSkillTurn:
     ) -> None:
         skill = "<action><skill>nope</skill></action>"
 
-        await run_agent(history, 5, replies(skill, EXIT_DONE), SKILLS, events.append)
+        await run_agent(
+            history,
+            5,
+            replies(skill, EXIT_DONE),
+            SKILLS,
+            events.append,
+            cwd=CWD,
+        )
 
         assert history[3] == user("Unknown skill `nope`. Available: pdf")
         assert [e.result.status for e in events if isinstance(e, ToolEnd)] == ["failed"]

@@ -7,6 +7,7 @@ a special model overrides `llm`.
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
@@ -64,7 +65,7 @@ def llm(script: list[str | Exception]) -> LlmCall:
 
 @pytest.fixture
 def app(llm: LlmCall) -> AgentApp:
-    return AgentApp(llm, model=MODEL)
+    return AgentApp(llm, model=MODEL, cwd=Path.cwd())
 
 
 @pytest.fixture
@@ -455,7 +456,9 @@ class TestTurn:
         assert [m["content"] for m in app.messages[1:]] == ["a", EXIT_HI, "b", EXIT_HI]
 
     async def test_first_prompt_is_submitted_on_start(self) -> None:
-        app = AgentApp(replies(EXIT_HI), model=MODEL, first_prompt="hello")
+        app = AgentApp(
+            replies(EXIT_HI), model=MODEL, first_prompt="hello", cwd=Path.cwd()
+        )
         async with app.run_test() as pilot:
             await settle(app, pilot)
             assert texts(app, ".message.user") == ["> hello"]
