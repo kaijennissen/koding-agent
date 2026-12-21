@@ -137,9 +137,9 @@ class HttpProvider(ABC):
     def _thinking(self) -> dict[str, Any]:
         """The request for the user's thinking level; empty when there is none.
 
-        The level goes through verbatim. Models declare their own values but do
-        not enforce them: an unknown level is ignored and the model falls back
-        to its own default.
+        The level goes through verbatim; whether it is valid is the provider's
+        call. Ollama ignores an unknown level and uses the model's default;
+        OpenAI and OpenRouter reject it with a 400, which surfaces as LlmError.
         """
         return {}
 
