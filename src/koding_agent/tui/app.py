@@ -10,8 +10,9 @@ update the widgets.
 """
 
 import contextlib
+from collections.abc import Awaitable
 from pathlib import Path
-from typing import Literal, assert_never
+from typing import Literal, Protocol, assert_never
 
 from rich.text import Text
 from textual.app import App, ComposeResult
@@ -24,7 +25,7 @@ from textual.widgets import Footer, ListItem, ListView, Static, TextArea
 from textual.worker import WorkerCancelled
 
 from koding_agent.banner import render_banner
-from koding_agent.commands import canonical, parse_slash
+from koding_agent.commands import canonical, parse_bang, parse_slash
 from koding_agent.core import (
     DEFAULT_COMMAND_TIMEOUT,
     DEFAULT_MAX_TURNS,
@@ -44,8 +45,11 @@ from koding_agent.core import (
     ToolResult,
     ToolStart,
     TurnStart,
+    format_bash_result,
     initial_messages,
     run_agent,
+    run_shell,
+    truncate,
 )
 from koding_agent.core import (
     Message as ChatMessage,
@@ -53,10 +57,18 @@ from koding_agent.core import (
 from koding_agent.tui import DEFAULT_THEME
 from koding_agent.tui.themes import THEMES
 
-type Status = Literal["running", "ok", "failed", "cancelled"]
-type Role = Literal["user", "assistant", "error"]
+MAX_SHOWN_CHARS = 40_000  # local ! output: generous, but can't freeze the UI
 
-LABELS: dict[Role, str] = {"user": "you", "assistant": "agent", "error": "error"}
+type Status = Literal["running", "ok", "failed", "cancelled"]
+type Role = Literal["user", "assistant", "error", "command", "shell"]
+
+LABELS: dict[Role, str] = {
+    "user": "you",
+    "assistant": "agent",
+    "error": "error",
+    "command": "you $",  # the label carries the prompt sign; the body is the bare command
+    "shell": "shell",
+}
 PIPS: dict[Status, str] = {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
 
 
@@ -65,8 +77,10 @@ class MessageRow(Horizontal):
 
     Two widgets, so a wrapped or multi-line text stays indented under its first
     line instead of running back under the label. The role class (`user`,
-    `assistant`, `error`) picks the colours; an error's label is a filled badge,
-    so it differs from the user's without a new colour.
+    `assistant`, `error`, and for `!` commands `command` and `shell`) picks the
+    colours; an error's label is a filled badge, so it differs from the user's
+    without a new colour. The `command` label is lime text, and a lime badge on
+    the light theme (see `AgentApp.CSS`).
     """
 
     DEFAULT_CSS = """
@@ -77,6 +91,10 @@ class MessageRow(Horizontal):
     MessageRow.assistant .label { color: $primary; }
     MessageRow.error .label { color: $ink; background: $secondary; padding: 0 1; }
     MessageRow.error .body { color: $error; }
+    MessageRow.command .label { color: $accent; }
+    MessageRow.command .body { text-style: bold; }
+    MessageRow.shell { margin: 0; }
+    MessageRow.shell .label { color: $text-muted; }
     """
 
     def __init__(self, text: str, role: Role) -> None:
@@ -87,6 +105,49 @@ class MessageRow(Horizontal):
     def compose(self) -> ComposeResult:
         yield Static(LABELS[self.role], classes="label", markup=False)
         yield Static(self.text, classes="body", markup=False)
+
+
+class Shell(Protocol):
+    """Runs a `!` command; `run_shell` in the app, a fake in tests."""
+
+    def __call__(
+        self, cmd: str, *, timeout: float, cwd: Path
+    ) -> Awaitable[BashResult]: ...
+
+
+def shell_output(result: BashResult) -> str:
+    """What the user sees of a `!` command, finished or killed; capped."""
+    if result.start_error is not None:
+        return result.start_error
+    parts = [result.stdout.rstrip("\n")] if result.stdout else []
+    if result.stderr:
+        parts.append(f"stderr: {result.stderr.rstrip()}")
+    if result.returncode:
+        parts.append(f"exit code: {result.returncode}")
+    if not parts and not result.timed_out:
+        parts.append(f"(no output, exit {result.returncode})")
+    return truncate("\n".join(parts), limit=MAX_SHOWN_CHARS)
+
+
+def shell_subtitle(cwd: Path, *, visible: bool) -> str:
+    """The prompt's bottom border in shell mode: where it runs, who sees it."""
+    try:
+        where = f"~/{cwd.relative_to(Path.home())}"
+    except ValueError:
+        where = str(cwd)
+    seen = (
+        "the model sees the output" if visible else "local only, the model sees nothing"
+    )
+    return f"runs in {where} · {seen}"
+
+
+def shell_message(result: BashResult) -> ChatMessage:
+    """The history entry that shows the model a `!` command's result."""
+    return {
+        "role": "user",
+        "content": "I ran this in the shell:\n"
+        + format_bash_result(result),  # bounded, like the tool
+    }
 
 
 class ToolRow(ListItem):
@@ -313,8 +374,12 @@ class AgentApp(App[None]):
         height: auto; min-height: 3; max-height: 10;
         background: $prompt-background;
         border: solid $accent; border-title-color: $accent;
+        border-subtitle-color: $text-muted;
     }
     #prompt:focus { border-title-color: $ink; border-title-background: $accent; }
+    /* Here, not in MessageRow.DEFAULT_CSS: that one is scoped to the widget and
+       cannot see the app's theme class. Lime text is unreadable on the light theme. */
+    .-light-mode MessageRow.command .label { color: $ink; background: $accent; padding: 0 1; }
     ToolRow.-highlight { background: $panel; }
     ListView:focus > ToolRow.-highlight { background: $primary; color: $ink; }
     ListView:focus > ToolRow.-highlight .kind,
@@ -341,6 +406,7 @@ class AgentApp(App[None]):
         first_prompt: str | None = None,
         context: Context | None = None,
         theme: str = DEFAULT_THEME,
+        shell: Shell = run_shell,
     ) -> None:
         super().__init__()
         self.install_themes(theme)
@@ -351,6 +417,7 @@ class AgentApp(App[None]):
         self.think = think
         self.max_turns = max_turns
         self.command_timeout = command_timeout
+        self.shell = shell
         self.skills = skills
         self.cwd = cwd or Path.cwd()
         self.messages: list[ChatMessage] = self.fresh_history()
@@ -459,16 +526,45 @@ class AgentApp(App[None]):
         self.busy = False
         self.query_one(StatusLine).turn = None
 
-    async def add_message(self, text: str, role: Role) -> None:
+    async def add_message(self, text: str, *, role: Role) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
         await conversation.mount(MessageRow(text, role))
         conversation.scroll_end(animate=False)  # runs after the next refresh
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        """Label the prompt while typing: a leading `!` arms shell mode."""
+        if event.text_area.id != "prompt":
+            return
+        prompt = self.query_one("#prompt", PromptArea)
+        match parse_bang(event.text_area.text):
+            case None:
+                prompt.border_title, prompt.border_subtitle = "message", ""
+            case (_, visible):
+                prompt.border_title = "shell"
+                prompt.border_subtitle = shell_subtitle(self.cwd, visible=visible)
 
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()
         prompt = self.query_one("#prompt", PromptArea)
         if not text:
             prompt.clear()
+            return
+        # from the unstripped text: trailing whitespace can be shell syntax
+        if (bang := parse_bang(event.text)) is not None:
+            if self.busy:
+                self.notify_busy()
+                return
+            cmd, visible = bang
+            if not cmd.strip():
+                self.notify("Nothing to run yet…", severity="warning")  # still typing
+                return
+            prompt.clear()
+            self.busy = True  # a prompt sent now would miss the command's output
+            self.run_worker(
+                self.run_shell_escape(cmd, visible=visible),
+                group="shell",
+                exclusive=False,
+            )
             return
         match parse_slash(text):
             case None:
@@ -478,13 +574,47 @@ class AgentApp(App[None]):
                 await self.run_command(name)
                 return
         if self.busy:
-            self.notify("Agent is busy…", severity="warning")  # keep the typed text
+            self.notify_busy()
             return
         prompt.clear()
-        await self.add_message(text, "user")
+        await self.add_message(text, role="user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
+
+    def notify_busy(self) -> None:
+        """Refuse a submit, keeping the typed text; say what we are waiting for."""
+        shell = any(w.group == "shell" and w.is_running for w in self.workers)
+        message = "A command is running…" if shell else "Agent is busy…"
+        self.notify(message, severity="warning")
+
+    async def run_shell_escape(self, cmd: str, *, visible: bool) -> None:
+        """Run a user command and show its output; the model sees it iff `visible`.
+
+        The app stays busy until the output is in the history, so no turn can
+        start without it or have the history change under it.
+        """
+        local = "" if visible else "  (local only, not sent to the model)"
+        await self.add_message(f"{cmd}{local}", role="command")
+        try:
+            result = await self.shell(cmd, timeout=self.command_timeout, cwd=self.cwd)
+        except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
+            await self.add_message(
+                f"Command `{cmd}` failed to start: {e}", role="error"
+            )
+        else:
+            if shown := shell_output(result):  # (nearly) all of it, locally
+                await self.add_message(shown, role="shell")
+            if result.timed_out:  # it never finished: nothing to show the model
+                await self.add_message(
+                    f"Command `{cmd}` was killed after {self.command_timeout:g}s"
+                    " (raise --command-timeout to allow longer commands).",
+                    role="error",
+                )
+            elif visible:
+                self.messages.append(shell_message(result))
+        finally:
+            self.busy = False
 
     async def run_command(self, name: str) -> None:
         """Run the slash command `name` (as typed; aliases are resolved here)."""
@@ -492,11 +622,15 @@ class AgentApp(App[None]):
             case "new":
                 await self.start_new_session()
             case _:
-                await self.add_message(f"Unknown command: /{name}", "error")
+                await self.add_message(f"Unknown command: /{name}", role="error")
 
     async def start_new_session(self) -> None:
-        """Cancel the running turn, then post `NewSession` so the reset runs last."""
-        for worker in [w for w in self.workers if w.group == "turn"]:
+        """Cancel the running turn or shell command, then post `NewSession`.
+
+        Posting it last means the reset runs after the cancellation settles, so
+        nothing from the old session can land in the new one.
+        """
+        for worker in [w for w in self.workers if w.group in ("turn", "shell")]:
             worker.cancel()
             with contextlib.suppress(WorkerCancelled):
                 await worker.wait()
@@ -533,11 +667,11 @@ class AgentApp(App[None]):
                 command_timeout=self.command_timeout,
                 cwd=self.cwd,
             )
-            await self.add_message(answer, "assistant")
+            await self.add_message(answer, role="assistant")
         except (LlmError, OutOfTurns) as e:
             # Keep the session: the history is still valid (LlmError appended
             # nothing; OutOfTurns kept the turns that ran), so the user can retry
             # or continue. Anything else is a bug and should crash loudly.
-            await self.add_message(str(e), "error")
+            await self.add_message(str(e), role="error")
         finally:
             self.post_message(TurnFinished())

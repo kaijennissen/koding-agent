@@ -54,13 +54,20 @@ DONE = [
 RESULTS = [
     BashResult.completed(
         DONE[0].cmd,
-        "F..........\nFAILED tests/core/test_loop.py::test_timeout\n"
+        stdout="F..........\nFAILED tests/core/test_loop.py::test_timeout\n"
         "1 failed, 42 passed in 1.2s",
-        "",
-        1,
+        stderr="",
+        returncode=1,
     ),
-    BashResult.completed(DONE[1].cmd, "async def run_agent(...):\n    ...", "", 0),
-    BashResult.completed(DONE[2].cmd, "43 passed in 1.1s", "", 0),
+    BashResult.completed(
+        DONE[1].cmd,
+        stdout="async def run_agent(...):\n    ...",
+        stderr="",
+        returncode=0,
+    ),
+    BashResult.completed(
+        DONE[2].cmd, stdout="43 passed in 1.1s", stderr="", returncode=0
+    ),
 ]
 RUNNING = BashCall(id="4", cmd="uv run ruff check")
 
@@ -87,12 +94,12 @@ async def export(theme: str) -> str:
         skills=SkillLibrary({skill.name: skill}),
     )
     async with app.run_test(size=SIZE) as pilot:
-        await app.add_message("fix the failing test", "user")
+        await app.add_message("fix the failing test", role="user")
         for call, result in zip(DONE, RESULTS, strict=True):
             app.forward_event(ToolStart(call))
             app.forward_event(ToolEnd(call, result))
-        await app.add_message(ANSWER, "assistant")
-        await app.add_message("now run the linter as well", "user")
+        await app.add_message(ANSWER, role="assistant")
+        await app.add_message("now run the linter as well", role="user")
         app.forward_event(TurnStart(3, app.max_turns))
         app.forward_event(ToolStart(RUNNING))
         await pilot.pause()

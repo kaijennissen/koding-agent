@@ -1,8 +1,8 @@
-"""Slash commands are recognised by shape: `/name [args]`, never paths or prose."""
+"""Prompt commands are recognised by shape: `/name [args]` and `!cmd`, never prose."""
 
 import pytest
 
-from koding_agent.commands import canonical, parse_slash
+from koding_agent.commands import canonical, parse_bang, parse_slash
 
 
 @pytest.mark.parametrize(
@@ -30,6 +30,27 @@ from koding_agent.commands import canonical, parse_slash
 )
 def test_parse_slash(text: str, expected: tuple[str, str] | None) -> None:
     assert parse_slash(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param("!ls", ("ls", True), id="bang"),
+        pytest.param("!!ls", ("ls", False), id="double-bang"),
+        pytest.param("  !ls", ("ls", True), id="leading-whitespace-is-ignored"),
+        pytest.param(
+            "!printf x\\ ", ("printf x\\ ", True), id="trailing-whitespace-is-kept"
+        ),
+        pytest.param("! ls", (" ls", True), id="space-after-bang"),
+        pytest.param("!", ("", True), id="bare-bang"),
+        pytest.param("!!", ("", False), id="bare-double-bang"),
+        pytest.param("!!!ls", ("!ls", False), id="third-bang-is-the-command"),
+        pytest.param("hello!", None, id="bang-not-at-start"),
+        pytest.param("ls", None, id="no-bang"),
+    ],
+)
+def test_parse_bang(text: str, expected: tuple[str, bool] | None) -> None:
+    assert parse_bang(text) == expected
 
 
 @pytest.mark.parametrize(

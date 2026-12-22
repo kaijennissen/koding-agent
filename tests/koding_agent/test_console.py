@@ -29,7 +29,7 @@ PDF = SkillCall(id="2", name="pdf")
         pytest.param(ToolStart(LS), f"{YELLOW}running: Bash: ls", id="start"),
         pytest.param(ToolEnd(LS, ok("ls")), f"{GREEN}success: Bash: ls", id="exit-0"),
         pytest.param(
-            ToolEnd(LS, BashResult.completed("ls", "", "", 2)),
+            ToolEnd(LS, BashResult.completed("ls", stdout="", stderr="", returncode=2)),
             f"{RED}failure: Bash: ls",
             id="exit-2",
         ),
@@ -39,7 +39,7 @@ PDF = SkillCall(id="2", name="pdf")
             id="timeout",
         ),
         pytest.param(
-            ToolEnd(LS, BashResult.failed_to_start("ls", "workspace missing")),
+            ToolEnd(LS, BashResult.failed_to_start("ls", error="workspace missing")),
             f"{RED}failure: Bash: ls: workspace missing",
             id="start-error",
         ),

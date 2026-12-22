@@ -31,14 +31,22 @@ from koding_agent.core import (
     ToolEnd,
     ToolStart,
     TurnStart,
+    format_bash_result,
+    run_shell,
+    truncate,
 )
 from koding_agent.tui.app import (
+    MAX_SHOWN_CHARS,
     NO_SELECTION,
     AgentApp,
     PromptArea,
+    Shell,
     Status,
     ToolRow,
     describe,
+    shell_message,
+    shell_output,
+    shell_subtitle,
 )
 
 MODEL = "some-model"
@@ -46,7 +54,7 @@ EXIT_HI = "<action><exit>hi</exit></action>"
 BASH_TRUE = "<action><bash>true</bash></action>"
 
 LS = BashCall(id="a", cmd="ls")
-FAILED = BashResult.completed("ls", "", "boom", 1)
+FAILED = BashResult.completed("ls", stdout="", stderr="boom", returncode=1)
 
 
 # --- fixtures and helpers ------------------------------------------------
@@ -116,6 +124,18 @@ def is_idle(app: AgentApp) -> bool:
 
 def prompt_text(app: AgentApp) -> str:
     return app.query_one("#prompt", PromptArea).text
+
+
+@pytest.fixture
+def notes(app: AgentApp, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Collects the app's notifications (toasts) as plain messages."""
+    seen: list[str] = []
+
+    def notify(message: str, **_: object) -> None:
+        seen.append(message)
+
+    monkeypatch.setattr(app, "notify", notify)
+    return seen
 
 
 def tool_details(app: AgentApp) -> str:
@@ -201,7 +221,7 @@ class TestMessages:
     async def test_a_long_message_stays_indented_under_its_first_line(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
-        await app.add_message("word " * 100, "assistant")
+        await app.add_message("word " * 100, role="assistant")
         await pilot.pause()
         label = app.query_one(".message.assistant .label")
         body = app.query_one(".message.assistant .body")
@@ -212,8 +232,8 @@ class TestMessages:
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
         for _ in range(5):
-            await app.add_message("filler\n" * 5, "user")
-        await app.add_message("last " * 60, "assistant")
+            await app.add_message("filler\n" * 5, role="user")
+        await app.add_message("last " * 60, role="assistant")
         await pilot.pause()
         conversation = app.query_one("#conversation", VerticalScroll)
         assert conversation.scroll_y == conversation.max_scroll_y
@@ -372,7 +392,11 @@ class TestDescribe:
         assert text == "Bash · running\n$ echo a\necho b"
 
     def test_finished_bash_shows_exit_code_and_output(self) -> None:
-        text = describe(LS, "failed", BashResult.completed("ls", "out\n", "boom", 1))
+        text = describe(
+            LS,
+            "failed",
+            BashResult.completed("ls", stdout="out\n", stderr="boom", returncode=1),
+        )
         assert "exit code: 1" in text
         assert "── stdout ──\nout" in text
         assert "── stderr ──\nboom" in text
@@ -607,6 +631,17 @@ class TestWhileBusy:
         assert not app.busy
         assert said(app, "assistant") == ["hi"]
 
+    async def test_bang_keeps_the_text_and_runs_nothing(
+        self, app: AgentApp, pilot: Pilot[None], notes: list[str]
+    ) -> None:
+        await pilot.press(*"one", "enter")
+        await pilot.press(*"!ls", "enter")
+        await pilot.pause()
+
+        assert prompt_text(app) == "!ls"
+        assert notes == ["Agent is busy…"]
+        assert said(app, "command") == []
+
 
 class TestNewSession:
     @pytest.mark.parametrize("script", [[BASH_TRUE, EXIT_HI, EXIT_HI]])
@@ -745,3 +780,263 @@ class TestSlashCommands:
 
         assert [m["role"] for m in app.messages] == ["system"]
         assert texts(app, ".message") == []
+
+
+# --- shell escapes (! and !!) --------------------------------------------
+
+
+async def broken(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
+    raise OSError("no such directory")
+
+
+async def killed(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
+    return BashResult.timeout(cmd, stdout="partial\n")
+
+
+@pytest.mark.parametrize(
+    ("result", "shown"),
+    [
+        pytest.param(
+            BashResult.completed("c", stdout="out\n", stderr="", returncode=0),
+            "out",
+            id="stdout",
+        ),
+        pytest.param(
+            BashResult.completed("c", stdout="out\n", stderr="boom\n", returncode=2),
+            "out\nstderr: boom\nexit code: 2",
+            id="stderr-and-exit-code",
+        ),
+        pytest.param(
+            BashResult.completed("c", stdout="", stderr="", returncode=0),
+            "(no output, exit 0)",
+            id="silent",
+        ),
+        pytest.param(
+            BashResult.timeout("c", stdout="partial\n"), "partial", id="killed"
+        ),
+        pytest.param(BashResult.timeout("c"), "", id="killed-silent"),
+        pytest.param(
+            BashResult.failed_to_start("c", error="no such directory"),
+            "no such directory",
+            id="did-not-start",
+        ),
+    ],
+)
+def test_shell_output(result: BashResult, shown: str) -> None:
+    assert shell_output(result) == shown
+
+
+async def test_bang_runs_in_the_apps_working_directory(
+    llm: LlmCall, tmp_path: Path
+) -> None:
+    seen: list[Path] = []
+
+    async def spy(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
+        seen.append(cwd)
+        return BashResult.completed(cmd, stdout="", stderr="", returncode=0)
+
+    app = AgentApp(llm, model=MODEL, cwd=tmp_path, shell=spy)
+    async with app.run_test() as pilot:
+        await submit(app, pilot, "!ls")
+
+    assert seen == [tmp_path]
+
+
+def test_shell_subtitle_names_the_directory_and_who_sees_the_output(
+    tmp_path: Path,
+) -> None:
+    repo = Path.home() / "work" / "repo"
+    assert shell_subtitle(repo, visible=True) == (
+        "runs in ~/work/repo · the model sees the output"
+    )
+    assert shell_subtitle(tmp_path, visible=False) == (
+        f"runs in {tmp_path} · local only, the model sees nothing"
+    )
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param(
+            BashResult.completed("c", stdout="0" * 50_000, stderr="", returncode=0),
+            id="finished",
+        ),
+        pytest.param(BashResult.timeout("c", stdout="0" * 50_000), id="killed"),
+    ],
+)
+def test_shell_output_is_capped(result: BashResult) -> None:
+    assert shell_output(result) == truncate("0" * 50_000, limit=MAX_SHOWN_CHARS)
+
+
+def test_shell_message_is_what_the_bash_tool_would_report() -> None:
+    result = BashResult.completed("c", stdout="0" * 50_000, stderr="", returncode=0)
+
+    assert shell_message(result) == {
+        "role": "user",
+        "content": "I ran this in the shell:\n" + format_bash_result(result),
+    }
+
+
+class TestShellEscape:
+    """`!cmd` runs a command and shows the model the output; `!!cmd` stays local.
+
+    The fake shell records what it ran and blocks until the test releases it;
+    a test swaps in another shell with `@pytest.mark.parametrize("shell", [...])`.
+    """
+
+    @pytest.fixture
+    def ran(self) -> list[str]:
+        return []
+
+    @pytest.fixture
+    def release(self) -> asyncio.Event:
+        return asyncio.Event()
+
+    @pytest.fixture
+    def shell(self, ran: list[str], release: asyncio.Event) -> Shell:
+        async def fake(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
+            ran.append(cmd)
+            await release.wait()
+            return BashResult.completed(cmd, stdout="out\n", stderr="", returncode=0)
+
+        return fake
+
+    @pytest.fixture
+    def app(self, llm: LlmCall, shell: Shell) -> AgentApp:
+        return AgentApp(llm, model=MODEL, shell=shell)
+
+    @pytest.mark.parametrize("shell", [run_shell])
+    @pytest.mark.parametrize(
+        ("text", "echo", "seen_by_model"),
+        [
+            pytest.param("!echo out", "echo out", True, id="bang"),
+            pytest.param(
+                "!!echo out",
+                "echo out  (local only, not sent to the model)",
+                False,
+                id="double-bang",
+            ),
+        ],
+    )
+    async def test_bang_echoes_the_command_above_its_output(
+        self,
+        app: AgentApp,
+        pilot: Pilot[None],
+        text: str,
+        echo: str,
+        seen_by_model: bool,
+    ) -> None:
+        before = list(app.messages)
+
+        await submit(app, pilot, text)
+
+        assert said(app, "command") == [echo]
+        assert said(app, "shell") == ["out"]
+        assert said(app, "assistant") == []  # not a model answer
+        if seen_by_model:
+            result = BashResult.completed(
+                "echo out", stdout="out\n", stderr="", returncode=0
+            )
+            assert app.messages == [*before, shell_message(result)]
+        else:
+            assert app.messages == before
+
+    async def test_bang_runs_the_command_with_its_trailing_whitespace(
+        self,
+        app: AgentApp,
+        pilot: Pilot[None],
+        ran: list[str],
+        release: asyncio.Event,
+    ) -> None:
+        release.set()
+        app.query_one("#prompt", PromptArea).load_text("!ls name\\ ")
+        await pilot.press("enter")
+        await settle(app, pilot)
+
+        assert ran == ["ls name\\ "]
+
+    @pytest.mark.parametrize("shell", [broken])
+    async def test_bang_that_fails_to_start_shows_an_error(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await submit(app, pilot, "!ls")
+
+        assert said(app, "error") == ["Command `ls` failed to start: no such directory"]
+        assert not app.busy
+        assert app.is_running
+
+    @pytest.mark.parametrize("shell", [killed])
+    async def test_bang_timeout_shows_the_partial_output_locally_only(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        before = list(app.messages)
+
+        await submit(app, pilot, "!sleep 5")
+
+        assert said(app, "shell") == ["partial"]
+        [error] = said(app, "error")
+        assert "killed" in error
+        assert "--command-timeout" in error
+        assert app.messages == before  # a killed command has nothing for the model
+
+    async def test_bare_bang_is_a_no_op(
+        self, app: AgentApp, pilot: Pilot[None], ran: list[str]
+    ) -> None:
+        await submit(app, pilot, "!")
+
+        assert ran == []
+        assert texts(app, ".message") == []
+        assert prompt_text(app) == "!"  # still typing: keep it
+
+    async def test_prompt_shows_shell_mode_while_typing(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        prompt = app.query_one("#prompt", PromptArea)
+
+        await pilot.press("!", "l", "s")
+        assert prompt.border_title == "shell"
+        assert "the model sees the output" in str(prompt.border_subtitle)
+
+        await pilot.press("home", "!")  # `!!ls`: same border, other subtitle
+        assert prompt.border_title == "shell"
+        assert "local only" in str(prompt.border_subtitle)
+
+        prompt.clear()
+        await pilot.pause()
+        assert prompt.border_title == "message"
+        assert not prompt.border_subtitle
+
+    async def test_prompt_while_a_command_runs_waits_and_says_so(
+        self,
+        app: AgentApp,
+        pilot: Pilot[None],
+        release: asyncio.Event,
+        notes: list[str],
+    ) -> None:
+        before = len(app.messages)
+        await pilot.press(*"!ls", "enter")
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert app.busy
+        assert prompt_text(app) == "hi"  # refused, kept for later
+        assert notes == ["A command is running…"]
+
+        release.set()
+        await settle(app, pilot)
+        assert not app.busy
+        assert len(app.messages) == before + 1  # only the command's output
+        assert said(app, "user") == []
+
+    async def test_ctrl_n_cancels_a_running_command(
+        self, app: AgentApp, pilot: Pilot[None]
+    ) -> None:
+        await pilot.press(*"!ls", "enter")
+        await pilot.pause()
+        assert app.busy
+
+        await pilot.press("ctrl+n")  # the shell is never released
+        await settle(app, pilot)
+
+        assert [m["role"] for m in app.messages] == ["system"]
+        assert texts(app, ".message") == []
+        assert not app.busy
