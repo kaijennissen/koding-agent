@@ -65,8 +65,8 @@ Keep the first runs small with `-t/--max-turns`, and read the diff afterwards.
   turn; `Ctrl+N` keeps your typed draft. Unknown `/commands` are reported, not sent.
   `!cmd` runs a shell command from the prompt, in the agent's working directory and
   under `--command-timeout`, and adds its output to the conversation so the model
-  sees it on the next turn. `!!cmd` keeps the output to yourself. The plain REPL
-  has no `!`.
+  sees it on the next turn. `!!cmd` keeps the output to yourself. The prompt title
+  changes to `shell` while you type one. The plain REPL has no `!`.
   While a turn runs, `Enter` is refused for messages (commands still work). If the
   model can't be reached, the error is shown and the turn is dropped from history,
   so you can send again.

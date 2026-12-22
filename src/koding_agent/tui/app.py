@@ -66,7 +66,7 @@ LABELS: dict[Role, str] = {
     "user": "you",
     "assistant": "agent",
     "error": "error",
-    "command": "you",
+    "command": "you $",  # the label carries the prompt sign; the body is the bare command
     "shell": "shell",
 }
 PIPS: dict[Status, str] = {"running": "□", "ok": "■", "failed": "■", "cancelled": "–"}
@@ -77,8 +77,10 @@ class MessageRow(Horizontal):
 
     Two widgets, so a wrapped or multi-line text stays indented under its first
     line instead of running back under the label. The role class (`user`,
-    `assistant`, `error`) picks the colours; an error's label is a filled badge,
-    so it differs from the user's without a new colour.
+    `assistant`, `error`, and for `!` commands `command` and `shell`) picks the
+    colours; an error's label is a filled badge, so it differs from the user's
+    without a new colour. The `command` label is lime text, and a lime badge on
+    the light theme (see `AgentApp.CSS`).
     """
 
     DEFAULT_CSS = """
@@ -89,8 +91,8 @@ class MessageRow(Horizontal):
     MessageRow.assistant .label { color: $primary; }
     MessageRow.error .label { color: $ink; background: $secondary; padding: 0 1; }
     MessageRow.error .body { color: $error; }
-    MessageRow.command .label { color: $warning; }
-    MessageRow.command .body { color: $warning; text-style: bold; }
+    MessageRow.command .label { color: $accent; }
+    MessageRow.command .body { text-style: bold; }
     MessageRow.shell { margin: 0; }
     MessageRow.shell .label { color: $text-muted; }
     """
@@ -125,6 +127,18 @@ def shell_output(result: BashResult) -> str:
     if not parts and not result.timed_out:
         parts.append(f"(no output, exit {result.returncode})")
     return truncate("\n".join(parts), limit=MAX_SHOWN_CHARS)
+
+
+def shell_subtitle(cwd: Path, *, visible: bool) -> str:
+    """The prompt's bottom border in shell mode: where it runs, who sees it."""
+    try:
+        where = f"~/{cwd.relative_to(Path.home())}"
+    except ValueError:
+        where = str(cwd)
+    seen = (
+        "the model sees the output" if visible else "local only, the model sees nothing"
+    )
+    return f"runs in {where} · {seen}"
 
 
 def shell_message(result: BashResult) -> ChatMessage:
@@ -360,9 +374,12 @@ class AgentApp(App[None]):
         height: auto; min-height: 3; max-height: 10;
         background: $prompt-background;
         border: solid $accent; border-title-color: $accent;
+        border-subtitle-color: $text-muted;
     }
     #prompt:focus { border-title-color: $ink; border-title-background: $accent; }
-    #prompt.shell, #prompt.shell:focus { border: solid $warning; border-title-color: $warning; }
+    /* Here, not in MessageRow.DEFAULT_CSS: that one is scoped to the widget and
+       cannot see the app's theme class. Lime text is unreadable on the light theme. */
+    .-light-mode MessageRow.command .label { color: $ink; background: $accent; padding: 0 1; }
     ToolRow.-highlight { background: $panel; }
     ListView:focus > ToolRow.-highlight { background: $primary; color: $ink; }
     ListView:focus > ToolRow.-highlight .kind,
@@ -515,13 +532,16 @@ class AgentApp(App[None]):
         conversation.scroll_end(animate=False)  # runs after the next refresh
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
-        """Recolour the prompt while typing: a leading `!` arms shell mode."""
+        """Label the prompt while typing: a leading `!` arms shell mode."""
         if event.text_area.id != "prompt":
             return
         prompt = self.query_one("#prompt", PromptArea)
-        prompt.remove_class("shell")
-        if parse_bang(event.text_area.text) is not None:
-            prompt.add_class("shell")
+        match parse_bang(event.text_area.text):
+            case None:
+                prompt.border_title, prompt.border_subtitle = "message", ""
+            case (_, visible):
+                prompt.border_title = "shell"
+                prompt.border_subtitle = shell_subtitle(self.cwd, visible=visible)
 
     async def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
         text = event.text.strip()
@@ -575,7 +595,7 @@ class AgentApp(App[None]):
         start without it or have the history change under it.
         """
         local = "" if visible else "  (local only, not sent to the model)"
-        await self.add_message(f"$ {cmd}{local}", role="command")
+        await self.add_message(f"{cmd}{local}", role="command")
         try:
             result = await self.shell(cmd, timeout=self.command_timeout, cwd=self.cwd)
         except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive

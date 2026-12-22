@@ -46,6 +46,7 @@ from koding_agent.tui.app import (
     describe,
     shell_message,
     shell_output,
+    shell_subtitle,
 )
 
 MODEL = "some-model"
@@ -841,6 +842,18 @@ async def test_bang_runs_in_the_apps_working_directory(
     assert seen == [tmp_path]
 
 
+def test_shell_subtitle_names_the_directory_and_who_sees_the_output(
+    tmp_path: Path,
+) -> None:
+    repo = Path.home() / "work" / "repo"
+    assert shell_subtitle(repo, visible=True) == (
+        "runs in ~/work/repo · the model sees the output"
+    )
+    assert shell_subtitle(tmp_path, visible=False) == (
+        f"runs in {tmp_path} · local only, the model sees nothing"
+    )
+
+
 @pytest.mark.parametrize(
     "result",
     [
@@ -896,10 +909,10 @@ class TestShellEscape:
     @pytest.mark.parametrize(
         ("text", "echo", "seen_by_model"),
         [
-            pytest.param("!echo out", "$ echo out", True, id="bang"),
+            pytest.param("!echo out", "echo out", True, id="bang"),
             pytest.param(
                 "!!echo out",
-                "$ echo out  (local only, not sent to the model)",
+                "echo out  (local only, not sent to the model)",
                 False,
                 id="double-bang",
             ),
@@ -981,10 +994,17 @@ class TestShellEscape:
         prompt = app.query_one("#prompt", PromptArea)
 
         await pilot.press("!", "l", "s")
-        assert prompt.has_class("shell")
+        assert prompt.border_title == "shell"
+        assert "the model sees the output" in str(prompt.border_subtitle)
 
-        await pilot.press("backspace", "backspace", "backspace")
-        assert not prompt.has_class("shell")
+        await pilot.press("home", "!")  # `!!ls`: same border, other subtitle
+        assert prompt.border_title == "shell"
+        assert "local only" in str(prompt.border_subtitle)
+
+        prompt.clear()
+        await pilot.pause()
+        assert prompt.border_title == "message"
+        assert not prompt.border_subtitle
 
     async def test_prompt_while_a_command_runs_waits_and_says_so(
         self,
