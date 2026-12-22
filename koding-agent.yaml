@@ -1,0 +1,82 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: workload
+displayName: koding-agent
+description: A bash-only Python coding agent, on OpenRouter's EU endpoint
+sourceUrl: https://github.com/kaijennissen/koding-agent
+licenses: [MIT]
+
+# One value drives the provide, the published version and the tag, and,
+# through `buildArg`, the check that keeps it honest.
+version: "${{ kit.args.version }}"
+
+args:
+  # The kit is built from this checkout, so there is no commit pin. This is a
+  # claim about what the checkout contains: keep it equal to `version` in
+  # pyproject.toml. The image build re-reads pyproject.toml and fails on a
+  # mismatch, and tests/koding_agent/test_kit.py checks it earlier.
+  version:
+    default: "0.4.3"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: KODING_AGENT_VERSION
+
+# Versioned, so the provide is a claim about content the build can enforce.
+provides: ["koding-agent@${{ kit.args.version }}"]
+dockerfile: ./koding-agent.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/sbx@1
+
+  # The shared v3 network policy, described in docs/sbx-kit.md. Runtime phase
+  # only: an absent phase grants nothing, so creation gets no egress.
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        allow:
+          - eu.openrouter.ai:443                    # model endpoint, EU only
+          - github.com                              # git over HTTPS
+          - codeload.github.com                     # archive downloads
+          - hosts: [api.github.com]                 # gh and the API; no DELETE
+            methods: [GET, HEAD, POST, PATCH, PUT]
+          # Package registries and uv's interpreter downloads, read-only, for
+          # the mounted repo's dependencies.
+          - hosts: [pypi.org, files.pythonhosted.org]
+            methods: [GET, HEAD]
+          - hosts: [release-assets.githubusercontent.com, objects.githubusercontent.com]
+            methods: [GET, HEAD]
+          - hosts: [registry.npmjs.org]
+            methods: [GET, HEAD]
+        deny:
+          - openrouter.ai                           # non-EU; a deny cannot be approved away
+          - hosts: [api.github.com]                 # deny wins over any broader allow
+            methods: [DELETE]
+
+  - type: com.docker.sandbox/credential@1
+    description: OpenRouter API key, injected by the host proxy
+    config:
+      service: openrouter
+      phase: runtime
+      apiKey:
+        name: OPENROUTER_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: eu.openrouter.ai, header: Authorization, format: "Bearer %s"}
+
+  # Optional; the token's own scopes decide what the agent may do
+  # (docs/sbx-kit.md, "GitHub").
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: GitHub token for private clones, pushes and the gh CLI
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
+          - {domain: github.com, scheme: basic, username: x-access-token}
+
+  - type: com.docker.sandbox/git-identity@1
+    optional: true
+    description: Attribute the agent's commits to your git identity

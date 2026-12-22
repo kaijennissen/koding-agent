@@ -208,6 +208,20 @@ Notes:
   credentials (SSH keys, tokens, `.env` files) into the clone.
 - On a Linux host the clone must be writable by UID 1000 (the container's `agent` user).
 
+## Running in a Docker sandbox
+
+For [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`), the repository
+is also a sandbox kit: a microVM where the OpenRouter key stays on the host and egress
+is limited to an allowlist. The kit is built from this checkout, so it ships the code
+next to it. Setup, network policy and limits are in [docs/sbx-kit.md](docs/sbx-kit.md).
+
+```sh
+sbx secret set openrouter
+sbx run /path/to/koding-agent --name koding-agent /path/to/target-repo
+```
+
+The kit supports OpenRouter only.
+
 ## Architecture
 
 ```text
