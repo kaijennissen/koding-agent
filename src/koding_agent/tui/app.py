@@ -201,7 +201,7 @@ class ToolAborted(Message):
 
 
 class TurnStarted(Message):
-    def __init__(self, turn: int, max_turns: int) -> None:
+    def __init__(self, *, turn: int, max_turns: int) -> None:
         super().__init__()
         self.turn = turn
         self.max_turns = max_turns
@@ -268,7 +268,9 @@ class AgentApp(App[None]):
 
     def fresh_history(self) -> list[ChatMessage]:
         return initial_messages(
-            self.context, self.skills.catalog(), command_timeout=self.command_timeout
+            context=self.context,
+            skill_catalog=self.skills.catalog(),
+            command_timeout=self.command_timeout,
         )
 
     def compose(self) -> ComposeResult:
@@ -327,7 +329,7 @@ class AgentApp(App[None]):
             case ToolCancelled(tool):
                 self.post_message(ToolAborted(tool))
             case TurnStart(turn, max_turns):
-                self.post_message(TurnStarted(turn, max_turns))
+                self.post_message(TurnStarted(turn=turn, max_turns=max_turns))
             case _:
                 assert_never(event)
 
@@ -357,7 +359,7 @@ class AgentApp(App[None]):
         self.busy = False
         self.query_one("#status", Static).update("")
 
-    async def add_message(self, text: str, role: str) -> None:
+    async def add_message(self, text: str, *, role: str) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
         await conversation.mount(Static(text, classes=f"message {role}", markup=False))
         conversation.scroll_end(animate=False)
@@ -390,7 +392,9 @@ class AgentApp(App[None]):
             prompt.clear()
             self.busy = True  # a prompt sent now would miss the command's output
             self.run_worker(
-                self.run_shell_escape(cmd, visible), group="shell", exclusive=False
+                self.run_shell_escape(cmd, visible=visible),
+                group="shell",
+                exclusive=False,
             )
             return
         match parse_slash(text):
@@ -404,7 +408,7 @@ class AgentApp(App[None]):
             self.notify_busy()
             return
         prompt.clear()
-        await self.add_message(f"> {text}", "user")
+        await self.add_message(f"> {text}", role="user")
         self.messages.append({"role": "user", "content": text})
         self.busy = True
         self.run_worker(self.run_turn, exclusive=True, group="turn")
@@ -415,14 +419,14 @@ class AgentApp(App[None]):
         message = "A command is running…" if shell else "Agent is busy…"
         self.notify(message, severity="warning")
 
-    async def run_shell_escape(self, cmd: str, visible: bool) -> None:
+    async def run_shell_escape(self, cmd: str, *, visible: bool) -> None:
         """Run a user command and show its output; the model sees it iff `visible`.
 
         The app stays busy until the output is in the history, so no turn can
         start without it or have the history change under it.
         """
         local = "" if visible else "  (local only, not sent to the model)"
-        await self.add_message(f"$ {cmd}{local}", "command")
+        await self.add_message(f"$ {cmd}{local}", role="command")
         try:
             result = await run_shell(cmd, timeout=self.command_timeout)
             parts = [result.stdout.rstrip("\n")] if result.stdout else []
@@ -430,18 +434,18 @@ class AgentApp(App[None]):
                 parts.append(f"stderr: {result.stderr.rstrip()}")
             if result.timed_out:
                 if parts:  # how far it got, for the user only
-                    await self.add_message("\n".join(parts), "shell")
+                    await self.add_message("\n".join(parts), role="shell")
                 await self.add_message(
                     f"Command `{cmd}` was killed after {self.command_timeout:g}s"
                     " (raise --command-timeout to allow longer commands).",
-                    "error",
+                    role="error",
                 )
                 return  # the command never finished: nothing to show the model
             if result.returncode:
                 parts.append(f"exit code: {result.returncode}")
             shown = "\n".join(parts) or f"(no output, exit {result.returncode})"
             # (nearly) the full output, locally
-            await self.add_message(truncate(shown, MAX_SHOWN_CHARS), "shell")
+            await self.add_message(truncate(shown, limit=MAX_SHOWN_CHARS), role="shell")
             if visible:
                 self.messages.append(
                     {
@@ -451,7 +455,9 @@ class AgentApp(App[None]):
                     }
                 )
         except Exception as e:  # e.g. OSError: a deleted cwd; keep the app alive
-            await self.add_message(f"Command `{cmd}` failed to start: {e}", "error")
+            await self.add_message(
+                f"Command `{cmd}` failed to start: {e}", role="error"
+            )
         finally:
             self.busy = False
 
@@ -461,7 +467,7 @@ class AgentApp(App[None]):
             case "new":
                 await self.start_new_session()
             case _:
-                await self.add_message(f"Unknown command: /{name}", "error")
+                await self.add_message(f"Unknown command: /{name}", role="error")
 
     async def start_new_session(self) -> None:
         """Cancel the running turn or shell command, then post `NewSession`.
@@ -505,11 +511,11 @@ class AgentApp(App[None]):
                 on_event=self.forward_event,
                 command_timeout=self.command_timeout,
             )
-            await self.add_message(answer, "assistant")
+            await self.add_message(answer, role="assistant")
         except (LlmError, OutOfTurns) as e:
             # Keep the session: the history is still valid (LlmError appended
             # nothing; OutOfTurns kept the turns that ran), so the user can retry
             # or continue. Anything else is a bug and should crash loudly.
-            await self.add_message(str(e), "error")
+            await self.add_message(str(e), role="error")
         finally:
             self.post_message(TurnFinished())

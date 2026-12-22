@@ -30,7 +30,9 @@ from koding_agent.core.tools.skills import format_skill_result
 BASH_ECHO = "<action><bash>echo hi</bash></action>"
 EXIT_DONE = "<action><exit>done</exit></action>"
 MIXED = "<action><bash>echo hi</bash><exit>done</exit></action>"
-ECHO_OBSERVATION = format_bash_result(BashResult.completed("echo hi", "hi\n", "", 0))
+ECHO_OBSERVATION = format_bash_result(
+    BashResult.completed("echo hi", stdout="hi\n", stderr="", returncode=0)
+)
 
 PDF = Skill("pdf", "Work with PDFs", "Use pdftotext.", Path("/skills/pdf"))
 SKILLS = SkillLibrary({"pdf": PDF})
@@ -142,8 +144,12 @@ class TestRunAgent:
             ("end", slow),
         ]
         observations = [
-            format_bash_result(BashResult.completed(slow, "go\n", "", 0)),
-            format_bash_result(BashResult.completed(fast, "", "", 0)),
+            format_bash_result(
+                BashResult.completed(slow, stdout="go\n", stderr="", returncode=0)
+            ),
+            format_bash_result(
+                BashResult.completed(fast, stdout="", stderr="", returncode=0)
+            ),
         ]
         assert history[3] == user("\n\n".join(observations))  # ... command order
 

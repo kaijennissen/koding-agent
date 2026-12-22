@@ -81,9 +81,9 @@ Available skills:"""
 
 
 def build_system_prompt(
+    *,
     context: Context | None = None,
     skill_catalog: str = "",
-    *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
     cwd: Path | None = None,
 ) -> str:
@@ -101,13 +101,13 @@ def build_system_prompt(
 
 
 def initial_messages(
+    *,
     context: Context | None,
     skill_catalog: str,
-    *,
     command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
 ) -> list[Message]:
     """The history a new conversation starts from: the system prompt."""
     prompt = build_system_prompt(
-        context, skill_catalog, command_timeout=command_timeout
+        context=context, skill_catalog=skill_catalog, command_timeout=command_timeout
     )
     return [{"role": "system", "content": prompt}]

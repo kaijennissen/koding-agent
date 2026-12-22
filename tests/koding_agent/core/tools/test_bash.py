@@ -36,7 +36,9 @@ async def test_run_bash_tool_keeps_streams_apart(
 ) -> None:
     result = await run_bash_tool(bash(cmd), timeout=5)
 
-    assert result == BashResult.completed(cmd, stdout, stderr, returncode)
+    assert result == BashResult.completed(
+        cmd, stdout=stdout, stderr=stderr, returncode=returncode
+    )
 
 
 async def test_run_bash_tool_times_out() -> None:
@@ -123,7 +125,7 @@ def test_format_bash_result(
     ],
 )
 def test_truncate(text: str, limit: int, expected: str) -> None:
-    assert truncate(text, limit) == expected
+    assert truncate(text, limit=limit) == expected
 
 
 def test_format_bash_result_truncates_each_stream() -> None:
@@ -140,8 +142,16 @@ def test_format_bash_result_truncates_each_stream() -> None:
 @pytest.mark.parametrize(
     "result,status",
     [
-        pytest.param(BashResult.completed("true", "", "", 0), "ok", id="exit-0"),
-        pytest.param(BashResult.completed("false", "", "", 1), "failed", id="exit-1"),
+        pytest.param(
+            BashResult.completed("true", stdout="", stderr="", returncode=0),
+            "ok",
+            id="exit-0",
+        ),
+        pytest.param(
+            BashResult.completed("false", stdout="", stderr="", returncode=1),
+            "failed",
+            id="exit-1",
+        ),
         pytest.param(BashResult.timeout("sleep 9"), "failed", id="timeout"),
     ],
 )
@@ -153,7 +163,7 @@ async def test_run_shell_is_run_bash_tool_without_the_wrapper() -> None:
     result = await run_shell("echo out; echo err >&2; exit 3", timeout=5)
 
     assert result == BashResult.completed(
-        "echo out; echo err >&2; exit 3", "out\n", "err\n", 3
+        "echo out; echo err >&2; exit 3", stdout="out\n", stderr="err\n", returncode=3
     )
 
 

@@ -46,7 +46,7 @@ EXIT_HI = "<action><exit>hi</exit></action>"
 BASH_TRUE = "<action><bash>true</bash></action>"
 
 LS = BashCall(id="a", cmd="ls")
-FAILED = BashResult.completed("ls", "", "boom", 1)
+FAILED = BashResult.completed("ls", stdout="", stderr="boom", returncode=1)
 
 
 # --- fixtures and helpers ------------------------------------------------
@@ -284,7 +284,11 @@ class TestDescribe:
         assert text == "Bash · running\n$ echo a\necho b"
 
     def test_finished_bash_shows_exit_code_and_output(self) -> None:
-        text = describe(LS, "failed", BashResult.completed("ls", "out\n", "boom", 1))
+        text = describe(
+            LS,
+            "failed",
+            BashResult.completed("ls", stdout="out\n", stderr="boom", returncode=1),
+        )
         assert "exit code: 1" in text
         assert "── stdout ──\nout" in text
         assert "── stderr ──\nboom" in text

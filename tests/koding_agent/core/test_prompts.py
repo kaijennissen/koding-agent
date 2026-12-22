@@ -11,7 +11,9 @@ from koding_agent.core.prompts import SKILLS_PROMPT
 @pytest.mark.parametrize("with_context", [False, True])
 def test_system_prompt_includes_context(tmp_path: Path, with_context: bool) -> None:
     path = tmp_path / "AGENTS.md"
-    prompt = build_system_prompt(Context(path, "be nice") if with_context else None)
+    prompt = build_system_prompt(
+        context=Context(path, "be nice") if with_context else None
+    )
     assert prompt.startswith(build_system_prompt())
     assert (f"## {path}" in prompt and "be nice" in prompt) == with_context
 
@@ -30,7 +32,7 @@ def test_system_prompt_announces_the_command_timeout(
 
 @pytest.mark.parametrize("catalog", ["", "- pdf: Work with PDFs"])
 def test_system_prompt_lists_skills_only_when_there_are_some(catalog: str) -> None:
-    prompt = build_system_prompt(None, catalog)
+    prompt = build_system_prompt(skill_catalog=catalog)
     assert prompt.startswith(build_system_prompt())
     assert (SKILLS_PROMPT in prompt and catalog in prompt) == bool(catalog)
 

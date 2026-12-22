@@ -160,7 +160,9 @@ async def run_headless(
 ) -> None:
     async with open_provider(cfg) as provider:
         messages = initial_messages(
-            context, skills.catalog(), command_timeout=command_timeout
+            context=context,
+            skill_catalog=skills.catalog(),
+            command_timeout=command_timeout,
         )
         messages.append({"role": "user", "content": prompt})
         try:
@@ -192,7 +194,9 @@ async def run_plain(
                 provider.model, context.path.name if context else None, skills.skills
             )
             return initial_messages(
-                context, skills.catalog(), command_timeout=command_timeout
+                context=context,
+                skill_catalog=skills.catalog(),
+                command_timeout=command_timeout,
             )
 
         messages = start_session()

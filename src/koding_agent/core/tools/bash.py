@@ -21,13 +21,15 @@ class BashResult:
 
     @classmethod
     def completed(
-        cls, cmd: str, stdout: str, stderr: str, returncode: int | None
+        cls, cmd: str, *, stdout: str, stderr: str, returncode: int | None
     ) -> Self:
-        return cls(cmd, stdout, stderr, returncode, timed_out=False)
+        return cls(
+            cmd, stdout=stdout, stderr=stderr, returncode=returncode, timed_out=False
+        )
 
     @classmethod
-    def timeout(cls, cmd: str, stdout: str = "", stderr: str = "") -> Self:
-        return cls(cmd, stdout, stderr, returncode=None, timed_out=True)
+    def timeout(cls, cmd: str, *, stdout: str = "", stderr: str = "") -> Self:
+        return cls(cmd, stdout=stdout, stderr=stderr, returncode=None, timed_out=True)
 
     @property
     def status(self) -> Literal["ok", "failed"]:
@@ -68,7 +70,7 @@ def format_bash_result(result: BashResult) -> str:
     )
 
 
-def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
+def truncate(text: str, *, limit: int = MAX_OUTPUT_CHARS) -> str:
     """Keep the first `limit` characters and say how much was cut."""
     if len(text) <= limit:
         return text
@@ -114,8 +116,8 @@ async def run_shell(cmd: str, *, timeout: float) -> BashResult:
     out = stdout.decode(errors="replace")
     err = stderr.decode(errors="replace")
     if timed_out:
-        return BashResult.timeout(cmd, out, err)
-    return BashResult.completed(cmd, out, err, proc.returncode)
+        return BashResult.timeout(cmd, stdout=out, stderr=err)
+    return BashResult.completed(cmd, stdout=out, stderr=err, returncode=proc.returncode)
 
 
 async def run_bash_tool(tool: BashCall, *, timeout: float) -> BashResult:
