@@ -83,11 +83,13 @@ def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
     return f"{text[:limit]}\n[... truncated: showing {limit} of {len(text)} characters]"
 
 
-async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashResult:
+async def run_shell(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
+    """Run a shell command under a wall-clock limit; no tool machinery."""
     try:
         proc = await asyncio.create_subprocess_shell(
-            tool.cmd,
+            cmd,
             cwd=cwd,
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             start_new_session=True,
@@ -99,7 +101,7 @@ async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashRes
         if cwd.is_dir():
             raise
         return BashResult.failed_to_start(
-            tool.cmd,
+            cmd,
             f"Working directory `{cwd}` does not exist or is not a directory. "
             "Restore it or restart the agent in an existing directory.",
         )
@@ -133,8 +135,13 @@ async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashRes
     out = stdout.decode(errors="replace")
     err = stderr.decode(errors="replace")
     if timed_out:
-        return BashResult.timeout(tool.cmd, out, err)
-    return BashResult.completed(tool.cmd, out, err, proc.returncode)
+        return BashResult.timeout(cmd, out, err)
+    return BashResult.completed(cmd, out, err, proc.returncode)
+
+
+async def run_bash_tool(tool: BashCall, *, timeout: float, cwd: Path) -> BashResult:
+    """Run a Bash tool call: the same shell machinery, wrapped in a tool call."""
+    return await run_shell(tool.cmd, timeout=timeout, cwd=cwd)
 
 
 async def _drain(stream: asyncio.StreamReader | None, buffer: bytearray) -> None:
