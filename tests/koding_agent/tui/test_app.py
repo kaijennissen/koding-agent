@@ -53,7 +53,7 @@ EXIT_HI = "<action><exit>hi</exit></action>"
 BASH_TRUE = "<action><bash>true</bash></action>"
 
 LS = BashCall(id="a", cmd="ls")
-FAILED = BashResult.completed("ls", "", "boom", 1)
+FAILED = BashResult.completed("ls", stdout="", stderr="boom", returncode=1)
 
 
 # --- fixtures and helpers ------------------------------------------------
@@ -220,7 +220,7 @@ class TestMessages:
     async def test_a_long_message_stays_indented_under_its_first_line(
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
-        await app.add_message("word " * 100, "assistant")
+        await app.add_message("word " * 100, role="assistant")
         await pilot.pause()
         label = app.query_one(".message.assistant .label")
         body = app.query_one(".message.assistant .body")
@@ -231,8 +231,8 @@ class TestMessages:
         self, app: AgentApp, pilot: Pilot[None]
     ) -> None:
         for _ in range(5):
-            await app.add_message("filler\n" * 5, "user")
-        await app.add_message("last " * 60, "assistant")
+            await app.add_message("filler\n" * 5, role="user")
+        await app.add_message("last " * 60, role="assistant")
         await pilot.pause()
         conversation = app.query_one("#conversation", VerticalScroll)
         assert conversation.scroll_y == conversation.max_scroll_y
@@ -391,7 +391,11 @@ class TestDescribe:
         assert text == "Bash · running\n$ echo a\necho b"
 
     def test_finished_bash_shows_exit_code_and_output(self) -> None:
-        text = describe(LS, "failed", BashResult.completed("ls", "out\n", "boom", 1))
+        text = describe(
+            LS,
+            "failed",
+            BashResult.completed("ls", stdout="out\n", stderr="boom", returncode=1),
+        )
         assert "exit code: 1" in text
         assert "── stdout ──\nout" in text
         assert "── stderr ──\nboom" in text
@@ -785,25 +789,33 @@ async def broken(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
 
 
 async def killed(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
-    return BashResult.timeout(cmd, "partial\n")
+    return BashResult.timeout(cmd, stdout="partial\n")
 
 
 @pytest.mark.parametrize(
     ("result", "shown"),
     [
-        pytest.param(BashResult.completed("c", "out\n", "", 0), "out", id="stdout"),
         pytest.param(
-            BashResult.completed("c", "out\n", "boom\n", 2),
+            BashResult.completed("c", stdout="out\n", stderr="", returncode=0),
+            "out",
+            id="stdout",
+        ),
+        pytest.param(
+            BashResult.completed("c", stdout="out\n", stderr="boom\n", returncode=2),
             "out\nstderr: boom\nexit code: 2",
             id="stderr-and-exit-code",
         ),
         pytest.param(
-            BashResult.completed("c", "", "", 0), "(no output, exit 0)", id="silent"
+            BashResult.completed("c", stdout="", stderr="", returncode=0),
+            "(no output, exit 0)",
+            id="silent",
         ),
-        pytest.param(BashResult.timeout("c", "partial\n"), "partial", id="killed"),
+        pytest.param(
+            BashResult.timeout("c", stdout="partial\n"), "partial", id="killed"
+        ),
         pytest.param(BashResult.timeout("c"), "", id="killed-silent"),
         pytest.param(
-            BashResult.failed_to_start("c", "no such directory"),
+            BashResult.failed_to_start("c", error="no such directory"),
             "no such directory",
             id="did-not-start",
         ),
@@ -820,7 +832,7 @@ async def test_bang_runs_in_the_apps_working_directory(
 
     async def spy(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
         seen.append(cwd)
-        return BashResult.completed(cmd, "", "", 0)
+        return BashResult.completed(cmd, stdout="", stderr="", returncode=0)
 
     app = AgentApp(llm, model=MODEL, cwd=tmp_path, shell=spy)
     async with app.run_test() as pilot:
@@ -832,16 +844,19 @@ async def test_bang_runs_in_the_apps_working_directory(
 @pytest.mark.parametrize(
     "result",
     [
-        pytest.param(BashResult.completed("c", "0" * 50_000, "", 0), id="finished"),
-        pytest.param(BashResult.timeout("c", "0" * 50_000), id="killed"),
+        pytest.param(
+            BashResult.completed("c", stdout="0" * 50_000, stderr="", returncode=0),
+            id="finished",
+        ),
+        pytest.param(BashResult.timeout("c", stdout="0" * 50_000), id="killed"),
     ],
 )
 def test_shell_output_is_capped(result: BashResult) -> None:
-    assert shell_output(result) == truncate("0" * 50_000, MAX_SHOWN_CHARS)
+    assert shell_output(result) == truncate("0" * 50_000, limit=MAX_SHOWN_CHARS)
 
 
 def test_shell_message_is_what_the_bash_tool_would_report() -> None:
-    result = BashResult.completed("c", "0" * 50_000, "", 0)
+    result = BashResult.completed("c", stdout="0" * 50_000, stderr="", returncode=0)
 
     assert shell_message(result) == {
         "role": "user",
@@ -869,7 +884,7 @@ class TestShellEscape:
         async def fake(cmd: str, *, timeout: float, cwd: Path) -> BashResult:
             ran.append(cmd)
             await release.wait()
-            return BashResult.completed(cmd, "out\n", "", 0)
+            return BashResult.completed(cmd, stdout="out\n", stderr="", returncode=0)
 
         return fake
 
@@ -906,7 +921,9 @@ class TestShellEscape:
         assert said(app, "shell") == ["out"]
         assert said(app, "assistant") == []  # not a model answer
         if seen_by_model:
-            result = BashResult.completed("echo out", "out\n", "", 0)
+            result = BashResult.completed(
+                "echo out", stdout="out\n", stderr="", returncode=0
+            )
             assert app.messages == [*before, shell_message(result)]
         else:
             assert app.messages == before
