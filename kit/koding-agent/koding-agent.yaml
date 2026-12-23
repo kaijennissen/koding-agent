@@ -1,0 +1,67 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: workload
+displayName: koding-agent
+description: A bash-only Python coding agent, on OpenRouter's EU endpoint
+sourceUrl: https://github.com/kaijennissen/koding-agent
+licenses: [MIT]
+
+version: "${{ kit.args.version }}"
+args:
+  # The koding-agent release to install (git tag v<version>).
+  version:
+    default: "0.5.2"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: KODING_AGENT_VERSION
+provides: ["koding-agent@${{ kit.args.version }}"]
+dockerfile: ./koding-agent.dockerfile
+
+capabilities:
+  - type: com.docker.sandbox/sbx@1
+
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        allow:
+          - eu.openrouter.ai:443
+          - github.com
+          - codeload.github.com
+          # The mounted repo's dependencies, read-only.
+          - hosts:
+              - pypi.org
+              - files.pythonhosted.org
+              - registry.npmjs.org
+              - release-assets.githubusercontent.com
+              - objects.githubusercontent.com
+            methods: [GET, HEAD]
+        deny:
+          - openrouter.ai      # not EU
+          - api.github.com     # git only; sbx's default rules would allow it
+
+  - type: com.docker.sandbox/credential@1
+    description: OpenRouter API key, injected by the host proxy
+    config:
+      service: openrouter
+      phase: runtime
+      apiKey:
+        name: OPENROUTER_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: eu.openrouter.ai, header: Authorization, format: "Bearer %s"}
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: GitHub token for private clones and pushes
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          # A username makes the proxy send Basic auth (user:token); git over HTTPS rejects Bearer.
+          - {domain: github.com, header: Authorization, format: "%s", username: x-access-token}
+
+  - type: com.docker.sandbox/git-identity@1
+    optional: true
+    description: Attribute the agent's commits to your git identity

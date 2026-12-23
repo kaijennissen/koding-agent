@@ -15,3 +15,11 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+
+  # Base images: the development Dockerfile and the sbx kit.
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+      - "/kit/koding-agent"
+    schedule:
+      interval: "monthly"

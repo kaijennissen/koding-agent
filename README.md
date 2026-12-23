@@ -17,9 +17,10 @@ develop itself.
 > [!CAUTION]
 > **The agent runs model-written shell commands with no filtering.** A wrong or
 > malicious command can delete files, read credentials or exfiltrate data. Use it
-> for real work **only inside the container** described in
-> [Running in a container](#running-in-a-container), on a throwaway clone of your
-> repository. The host quick start below is for trying things out.
+> for real work **only inside one of the isolation options in
+> [Running it in isolation](#running-it-in-isolation)** — a hardened Docker
+> container or, for the strongest boundary, a Docker sandbox — on a throwaway
+> clone of your repository. The host quick start below is for trying things out.
 
 ## Quick start
 
@@ -154,59 +155,53 @@ The value is used verbatim, so it must match an account that has verified the ad
 or GitHub will not credit it. Git ignores the trailer: it neither sets the author nor
 signs anything. A blank or unset variable adds nothing to the prompt.
 
-## Running in a container
+## Running it in isolation
 
-This is the recommended setup. The container runs as a non-root user, with a read-only
-root filesystem, all capabilities dropped and resource limits. The agent works on an
-independent clone mounted at `/workspace`, and the harness code is a read-only copy in
-the image. Your working tree is never touched.
+The agent runs unfiltered shell commands, so isolate it. The three ways are ordered
+weakest to strongest; pick the strongest one your task allows. The container and the
+sandbox both work on a clone, so your working tree is untouched.
+
+| | **Shell** | **Docker container** | **Docker sandbox (`sbx`)** |
+|---|---|---|---|
+| Isolation | none — your own machine | kernel-shared, hardened | **microVM** + egress allowlist |
+| Runs | your checkout | your checkout | **a released build** |
+| Backends | all | all | **OpenRouter only** |
+| Network | full | open (not airtight) | allowlist |
+| API key | on the host | on the host, as env | **never enters the VM** |
+| Best for | trying it out | **developing this agent**, Ollama | **real work on another repo** |
+
+**Shell** is the host quick start above: fine for trying things out, never for real
+work.
+
+**Docker container** — the strongest option that still runs your checkout and every
+backend, so it is what you use to develop this agent and for Ollama.
 
 ```sh
-# 1. Build the image from this repository.
+# Build, clone a throwaway target, then run one invocation against it.
 docker build --tag agent_sandbox --file Dockerfile .
-
-# 2. Create a fresh clone of the target repository (URL or local path).
-WORKSPACE=/tmp/agent-workspace
-rm -rf "$WORKSPACE"
-git clone --no-hardlinks "$REPO" "$WORKSPACE"   # REPO=. to work on this repository
-
-# 3. Run one agent invocation against the clone.
-docker run --rm -it \
-    --read-only --tmpfs /tmp:size=64m \
-    --cap-drop ALL --security-opt no-new-privileges \
+WORKSPACE=/tmp/agent-workspace && rm -rf "$WORKSPACE"
+git clone --no-hardlinks "$REPO" "$WORKSPACE"    # REPO=. to work on this repo
+docker run --rm -it --read-only --cap-drop ALL \
     --pids-limit 100 --memory 4g --cpus 2 \
     --add-host=host.docker.internal:host-gateway \
-    --volume "$WORKSPACE":/workspace \
-    agent_sandbox \
-    /opt/app/bin/koding-agent --max-turns 25 --prompt "..."
-
-# 4. Review the changes on the host before you push anything.
-git -C "$WORKSPACE" status
-git -C "$WORKSPACE" diff
+    --security-opt no-new-privileges --volume "$WORKSPACE":/workspace \
+    agent_sandbox /opt/app/bin/koding-agent -t 25 -p "..."
 ```
 
-Notes:
+Full setup, flags and environment variables are in
+[`docs/container.md`](docs/container.md).
 
-- Omit `--prompt` for the TUI (keep `-it`), add `--plain` for the REPL, or omit the
-  trailing command for a shell inside the same container.
-- The image has Python, `uv`, Node.js (for pyright), `git`, `curl`, `jq` and `vim`.
-  Inside the container, `uv run pytest`, `uv run ruff check`, `uv run pyright` and
-  `uv run pre-commit run` work in `/workspace`. uv creates `/workspace/.venv` on first
-  use, which needs network access to PyPI. Caches live under `/workspace` because
-  `/tmp` is small and `noexec`.
-- Environment variables are not forwarded, so pass the ones you use explicitly:
-  `-e KODING_AGENT_CO_AUTHOR` for commit attribution (see
-  [Commit attribution](#commit-attribution)), and `-e GIT_AUTHOR_NAME
-  -e GIT_AUTHOR_EMAIL` plus `-e GIT_COMMITTER_NAME -e GIT_COMMITTER_EMAIL`, because
-  the image runs as an unprivileged user with no home directory and therefore no
-  `~/.gitconfig` — `git commit` fails without an identity.
-- Other toolchains need to be added to the `Dockerfile`. The agent cannot install
-  system packages.
-- The container still has network access, so it can reach Ollama on the host. Docker
-  narrows the blast radius, but it is not a perfect sandbox.
-- Only clone repositories you are willing to let the agent modify. Don't put
-  credentials (SSH keys, tokens, `.env` files) into the clone.
-- On a Linux host the clone must be writable by UID 1000 (the container's `agent` user).
+**Docker sandbox (`sbx`)** — the strongest boundary: a microVM, the API key kept on
+the host, egress limited to an allowlist. It runs a released build and OpenRouter
+only, so use it for real work on another repo, not for developing the agent.
+
+```sh
+sbx secret set openrouter                       # optional: sbx secret set github
+sbx run ./kit/koding-agent --name my-repo --clone /path/to/my-repo
+```
+
+Full setup, network policy and limits are in
+[`docs/sbx-kit.md`](docs/sbx-kit.md).
 
 ## Architecture
 
@@ -290,7 +285,9 @@ two providers, bounded runs, skills, `AGENTS.md` context, and the container setu
 - Two model backends (Ollama, OpenRouter).
 - No dedicated file-edit tool. Bash covers editing.
 - No persistence between sessions.
-- The container has network access, so it is not a perfect sandbox.
+- Isolation is a trade-off: the Docker container runs your checkout and every backend but shares the host kernel and keeps open network, while `sbx` trades that
+  for a microVM and an egress allowlist — at the cost of a released build and
+  OpenRouter only.
 
 Review the agent's diff before you commit or publish anything.
 
