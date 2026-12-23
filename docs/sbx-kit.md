@@ -5,6 +5,9 @@
 released version of koding-agent, not the code in this checkout, and runs it on
 OpenRouter's EU endpoint. Ollama and OpenAI are not supported in the sandbox.
 
+For the option that runs your checkout and every backend, see
+[docs/container.md](container.md).
+
 ## Setup
 
 ```sh
