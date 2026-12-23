@@ -6,8 +6,11 @@ a special model overrides `llm`.
 """
 
 import asyncio
+import subprocess
+import threading
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from textual.app import App, ComposeResult
@@ -44,6 +47,7 @@ from koding_agent.tui.app import (
     Status,
     ToolRow,
     describe,
+    read_git_branch,
     shell_message,
     shell_output,
     shell_subtitle,
@@ -519,6 +523,112 @@ class TestCoreEvents:
         assert "running" in line
         assert "3" in line
         assert MODEL in line
+
+
+class TestBranchStatus:
+    async def test_shows_branch_and_rereads_it_after_a_turn(self, llm: LlmCall) -> None:
+        current = "main"
+
+        def branch_reader(_: Path) -> str:
+            return current
+
+        app = AgentApp(llm, model=MODEL, branch_reader=branch_reader)
+        async with app.run_test() as pilot:
+            await wait_until(pilot, lambda: "⎇ main" in status_line(app))
+            current = "feature"
+            await submit(app, pilot, "go")
+            await wait_until(pilot, lambda: "⎇ feature" in status_line(app))
+            assert "⎇ main" not in status_line(app)
+
+    async def test_omits_the_branch_segment_when_there_is_no_branch(
+        self, llm: LlmCall
+    ) -> None:
+        app = AgentApp(llm, model=MODEL, branch_reader=lambda _: None)
+        async with app.run_test() as pilot:
+            await settle(app, pilot)
+            assert "⎇" not in status_line(app)
+
+    async def test_branch_lookup_does_not_block_the_prompt(self, llm: LlmCall) -> None:
+        started = threading.Event()
+        release = threading.Event()
+
+        def branch_reader(_: Path) -> str:
+            started.set()
+            assert release.wait(timeout=5)
+            return "main"
+
+        app = AgentApp(llm, model=MODEL, branch_reader=branch_reader)
+        async with app.run_test() as pilot:
+            try:
+                await wait_until(pilot, started.is_set)
+                await pilot.press(*"responsive")
+                assert prompt_text(app) == "responsive"
+            finally:
+                release.set()
+            await wait_until(pilot, lambda: "⎇ main" in status_line(app))
+
+    async def test_refresh_requested_during_a_lookup_is_not_lost(
+        self, llm: LlmCall
+    ) -> None:
+        started = threading.Event()
+        release = threading.Event()
+        calls = 0
+
+        def branch_reader(_: Path) -> str:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                started.set()
+                assert release.wait(timeout=5)
+                return "main"
+            return "feature"
+
+        app = AgentApp(llm, model=MODEL, branch_reader=branch_reader)
+        async with app.run_test() as pilot:
+            try:
+                await wait_until(pilot, started.is_set)
+                app.request_branch_refresh()
+            finally:
+                release.set()
+            await wait_until(pilot, lambda: "⎇ feature" in status_line(app))
+            assert calls == 2
+
+
+class TestGitBranch:
+    def test_reads_the_current_branch(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        run = Mock(
+            return_value=subprocess.CompletedProcess([], 0, stdout=" main\n", stderr="")
+        )
+        monkeypatch.setattr(subprocess, "run", run)
+        assert read_git_branch(Path("/repo")) == "main"
+        run.assert_called_once_with(
+            ["git", "-C", "/repo", "branch", "--show-current"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+
+    @pytest.mark.parametrize(("returncode", "stdout"), [(1, "main\n"), (0, "")])
+    def test_omits_failed_or_empty_results(
+        self, monkeypatch: pytest.MonkeyPatch, returncode: int, stdout: str
+    ) -> None:
+        run = Mock(
+            return_value=subprocess.CompletedProcess(
+                [], returncode, stdout=stdout, stderr=""
+            )
+        )
+        monkeypatch.setattr(subprocess, "run", run)
+        assert read_git_branch(Path("/repo")) is None
+
+    @pytest.mark.parametrize(
+        "error", [FileNotFoundError(), subprocess.TimeoutExpired("git", 2)]
+    )
+    def test_omits_git_errors(
+        self, monkeypatch: pytest.MonkeyPatch, error: Exception
+    ) -> None:
+        monkeypatch.setattr(subprocess, "run", Mock(side_effect=error))
+        assert read_git_branch(Path("/repo")) is None
 
 
 # --- running turns -------------------------------------------------------

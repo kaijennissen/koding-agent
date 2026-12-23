@@ -9,8 +9,9 @@ worker on Textual's event loop. The core reports progress through `on_event`;
 update the widgets.
 """
 
+import asyncio
 import contextlib
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal, Protocol, assert_never
 
@@ -55,6 +56,7 @@ from koding_agent.core import (
     Message as ChatMessage,
 )
 from koding_agent.tui import DEFAULT_THEME
+from koding_agent.tui.git_branch import read_git_branch
 from koding_agent.tui.themes import THEMES
 
 MAX_SHOWN_CHARS = 40_000  # local ! output: generous, but can't freeze the UI
@@ -257,12 +259,8 @@ class ToolPanel(Vertical):
 
 
 class StatusLine(Static):
-    """`■ running │ turn 04 / 10 │ model (high)`, or `□ ready` between turns.
-
-    The level in brackets is left out when the run has none.
-    """
-
     turn: reactive[int | None] = reactive(None)  # zero-based; None when idle
+    branch: reactive[str | None] = reactive(None)
 
     def __init__(self, model: str, max_turns: int, think: str | None = None) -> None:
         super().__init__(id="status")
@@ -270,14 +268,25 @@ class StatusLine(Static):
         self.think = think
         self.max_turns = max_turns
 
+    def on_mount(self) -> None:
+        self.render_status()
+
     def watch_turn(self, turn: int | None) -> None:
-        if turn is None:
+        self.render_status()
+
+    def watch_branch(self, branch: str | None) -> None:
+        self.render_status()
+
+    def render_status(self) -> None:
+        if self.turn is None:
             state = Content.assemble(("□ ", "$text-muted"), ("ready", "bold"))
             count = "––"
         else:
             state = Content.assemble(("■ ", "$accent"), ("running", "bold"))
-            count = f"{turn + 1:02d}"
+            count = f"{self.turn + 1:02d}"
         sep = ("  │  ", "$text-muted")
+        think = ((f" ({self.think})", "$text-muted"),) if self.think else ()
+        branch = ((f"  │  ⎇ {self.branch}", "$text-muted"),) if self.branch else ()
         self.update(
             Content.assemble(
                 state,
@@ -285,7 +294,8 @@ class StatusLine(Static):
                 f"turn {count} / {self.max_turns}",
                 sep,
                 self.model,
-                *(((f" ({self.think})", "$text-muted"),) if self.think else ()),
+                *think,
+                *branch,
             )
         )
 
@@ -407,6 +417,7 @@ class AgentApp(App[None]):
         context: Context | None = None,
         theme: str = DEFAULT_THEME,
         shell: Shell = run_shell,
+        branch_reader: Callable[[Path], str | None] = read_git_branch,
     ) -> None:
         super().__init__()
         self.install_themes(theme)
@@ -418,11 +429,35 @@ class AgentApp(App[None]):
         self.max_turns = max_turns
         self.command_timeout = command_timeout
         self.shell = shell
+        self.branch_reader = branch_reader
+        self._branch_lookup_running = False
+        self._branch_refresh_pending = False
         self.skills = skills
         self.cwd = cwd or Path.cwd()
         self.messages: list[ChatMessage] = self.fresh_history()
         self.busy = False
         self.rows: dict[str, ToolRow] = {}  # tool.id -> row
+
+    def request_branch_refresh(self) -> None:
+        # Coalesce requests while Git is running so a post-turn update is not lost.
+        if self._branch_lookup_running:
+            self._branch_refresh_pending = True
+            return
+        self._branch_lookup_running = True
+        self.run_worker(self._update_branch, group="branch", exit_on_error=False)
+
+    async def _update_branch(self) -> None:
+        try:
+            branch = await asyncio.to_thread(self.branch_reader, self.cwd)
+        except Exception:
+            branch = None
+        pending = self._branch_refresh_pending
+        self._branch_refresh_pending = False
+        self._branch_lookup_running = False
+        if pending:
+            self.request_branch_refresh()
+        else:
+            self.query_one(StatusLine).branch = branch
 
     def fresh_history(self) -> list[ChatMessage]:
         return initial_messages(
@@ -467,6 +502,7 @@ class AgentApp(App[None]):
 
     def on_mount(self) -> None:
         self.query_one("#prompt", PromptArea).focus()
+        self.request_branch_refresh()
         if self.first_prompt:  # goes through the normal submit path
             self.post_message(PromptArea.Submitted(self.first_prompt))
 
@@ -525,6 +561,7 @@ class AgentApp(App[None]):
     def on_turn_finished(self, message: TurnFinished) -> None:
         self.busy = False
         self.query_one(StatusLine).turn = None
+        self.request_branch_refresh()
 
     async def add_message(self, text: str, *, role: Role) -> None:
         conversation = self.query_one("#conversation", VerticalScroll)
@@ -648,6 +685,7 @@ class AgentApp(App[None]):
         self.messages = self.fresh_history()
         self.busy = False
         self.query_one(StatusLine).turn = None
+        self.request_branch_refresh()
         self.rows.clear()
         await self.query_one("#tool-list", ListView).clear()
         self.query_one("#tools", ToolPanel).show(None)
