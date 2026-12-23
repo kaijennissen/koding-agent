@@ -1,5 +1,7 @@
 """System prompt templates and construction."""
 
+import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from koding_agent.core.context import Context
@@ -80,6 +82,28 @@ contains no <bash> or <exit> tags.
 Available skills:"""
 
 
+# Opt-in, per machine: unset (the default) means the prompt says nothing about
+# commits. The identity is a `Name <email>` pair, used verbatim as a trailer.
+CO_AUTHOR_ENV = "KODING_AGENT_CO_AUTHOR"
+
+CO_AUTHOR_PROMPT = """# Commit Attribution
+
+When you commit, add this trailer on its own line at the end of the message:
+
+    Co-authored-by: {identity}
+
+Keep your authorship as it is: the trailer is the only thing you add, and it does
+not change who the commit is authored by. Pass it with a second `-m`, or use a
+heredoc, so the line stays a trailer instead of becoming body text."""
+
+
+def commit_trailer(env: Mapping[str, str] | None = None) -> str | None:
+    """The configured co-author identity, or None when it is unset or blank."""
+    env = os.environ if env is None else env
+    identity = env.get(CO_AUTHOR_ENV, "")
+    return identity.strip() or None
+
+
 def build_system_prompt(
     context: Context | None = None,
     skill_catalog: str = "",
@@ -92,6 +116,8 @@ def build_system_prompt(
         max_output_chars=MAX_OUTPUT_CHARS,
         cwd=cwd,
     )
+    if trailer := commit_trailer():
+        prompt += f"\n\n{CO_AUTHOR_PROMPT.format(identity=trailer)}\n"
     if skill_catalog:
         prompt += f"\n\n{SKILLS_PROMPT}\n{skill_catalog}\n"
     if context is not None:

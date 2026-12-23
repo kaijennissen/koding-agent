@@ -140,6 +140,20 @@ A missing model, missing key or unknown provider fails immediately with a messag
 Any API key you export is visible to every command the agent runs, so use a key with
 a spending limit.
 
+## Commit attribution
+
+By default the prompt says nothing about commits. Set `KODING_AGENT_CO_AUTHOR` to a
+`Name <email>` pair and the system prompt asks the model to credit that identity as a
+`Co-authored-by:` trailer, while the commit stays authored by whoever runs the agent:
+
+```sh
+export KODING_AGENT_CO_AUTHOR='koding-agent[bot] <372680639+koding-agent[bot]@users.noreply.github.com>'
+```
+
+The value is used verbatim, so it must match an account that has verified the address,
+or GitHub will not credit it. Git ignores the trailer: it neither sets the author nor
+signs anything. A blank or unset variable adds nothing to the prompt.
+
 ## Running in a container
 
 This is the recommended setup. The container runs as a non-root user, with a read-only
@@ -180,6 +194,12 @@ Notes:
   `uv run pre-commit run` work in `/workspace`. uv creates `/workspace/.venv` on first
   use, which needs network access to PyPI. Caches live under `/workspace` because
   `/tmp` is small and `noexec`.
+- Environment variables are not forwarded, so pass the ones you use explicitly:
+  `-e KODING_AGENT_CO_AUTHOR` for commit attribution (see
+  [Commit attribution](#commit-attribution)), and `-e GIT_AUTHOR_NAME
+  -e GIT_AUTHOR_EMAIL` plus `-e GIT_COMMITTER_NAME -e GIT_COMMITTER_EMAIL`, because
+  the image runs as an unprivileged user with no home directory and therefore no
+  `~/.gitconfig` — `git commit` fails without an identity.
 - Other toolchains need to be added to the `Dockerfile`. The agent cannot install
   system packages.
 - The container still has network access, so it can reach Ollama on the host. Docker
