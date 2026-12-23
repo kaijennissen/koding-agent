@@ -183,6 +183,7 @@ WORKSPACE=/tmp/agent-workspace && rm -rf "$WORKSPACE"
 git clone --no-hardlinks "$REPO" "$WORKSPACE"    # REPO=. to work on this repo
 docker run --rm -it --read-only --cap-drop ALL \
     --pids-limit 100 --memory 4g --cpus 2 \
+    --add-host=host.docker.internal:host-gateway \
     --security-opt no-new-privileges --volume "$WORKSPACE":/workspace \
     agent_sandbox /opt/app/bin/koding-agent -t 25 -p "..."
 ```
@@ -196,7 +197,7 @@ only, so use it for real work on another repo, not for developing the agent.
 
 ```sh
 sbx secret set openrouter                       # optional: sbx secret set github
-sbx run ./kit/koding-agent --name my-repo /path/to/my-repo
+sbx run ./kit/koding-agent --name my-repo --clone /path/to/my-repo
 ```
 
 Full setup, network policy and limits are in

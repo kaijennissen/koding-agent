@@ -31,12 +31,16 @@ The agent can use it on every repository it covers.
 ## Use
 
 ```sh
-sbx run ./kit/koding-agent --name my-repo /path/to/my-repo   # create, open the TUI
-sbx run --name my-repo                                       # open it again
-sbx run --name my-repo -- -p "fix the failing test"          # one-shot
-sbx run --name my-repo -- -m <model>                         # another model
+sbx run ./kit/koding-agent --name my-repo --clone /path/to/my-repo   # create, open the TUI
+sbx run --name my-repo                                               # open it again
+sbx run --name my-repo -- -p "fix the failing test"                  # one-shot
+sbx run --name my-repo -- -m <model>                                 # another model
 sbx rm my-repo
 ```
+
+`--clone` runs the agent on a private clone inside the sandbox, so your checkout is
+never written to. It applies when the sandbox is created. Get the agent's commits out
+by pushing a branch or fetching from the sandbox.
 
 Arguments after `--` go to koding-agent and override the kit's provider and model.
 
