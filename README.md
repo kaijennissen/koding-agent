@@ -182,6 +182,7 @@ docker build --tag agent_sandbox --file Dockerfile .
 WORKSPACE=/tmp/agent-workspace && rm -rf "$WORKSPACE"
 git clone --no-hardlinks "$REPO" "$WORKSPACE"    # REPO=. to work on this repo
 docker run --rm -it --read-only --cap-drop ALL \
+    --pids-limit 100 --memory 4g --cpus 2 \
     --security-opt no-new-privileges --volume "$WORKSPACE":/workspace \
     agent_sandbox /opt/app/bin/koding-agent -t 25 -p "..."
 ```
