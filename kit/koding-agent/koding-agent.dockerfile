@@ -1,10 +1,11 @@
 # The sbx kit image (docs/sbx-kit.md). The development image is /Dockerfile.
-FROM docker.io/sbx/shell-image:latest@sha256:72d57437e857aab8e6ca867a2af36b2de03d3bfee28e5e582809d1c5a5e59c13
+# Docker's maintained, hardened sbx base (needs `docker login dhi.io` to build).
+FROM dhi.io/sbx-templates:shell@sha256:a5f1e04d9aa41dcfaf47de1abc975d630f66717d2ef555cb66b2a9a2b400d4eb
 
 ARG KODING_AGENT_VERSION
 
-# Root-owned, so the agent cannot modify its own harness. A release that needs a
-# newer Python than the base image has fails the build.
+# Installed as root into /opt. A release that needs a newer Python than the base
+# image has fails the build.
 USER root
 RUN git -c advice.detachedHead=false clone -q --depth 1 \
       --branch "v${KODING_AGENT_VERSION}" \

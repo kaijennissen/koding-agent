@@ -59,7 +59,8 @@ capabilities:
         name: GH_TOKEN
         proxyManaged: true
         inject:
-          - {domain: github.com, scheme: basic, username: x-access-token}
+          # A username makes the proxy send Basic auth (user:token); git over HTTPS rejects Bearer.
+          - {domain: github.com, header: Authorization, format: "%s", username: x-access-token}
 
   - type: com.docker.sandbox/git-identity@1
     optional: true
