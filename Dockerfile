@@ -1,4 +1,4 @@
-FROM python:3.14.10-slim-bookworm
+FROM python:3.15.3-slim-bookworm
 
 # nodejs: pyright's PyPI wrapper uses a system node instead of downloading one
 # into the noexec /tmp.
