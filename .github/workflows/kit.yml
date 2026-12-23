@@ -1,32 +1,10 @@
-# Builds the sbx kit (docs/sbx-kit.md) so a broken descriptor, Dockerfile or
-# version claim fails here and not on someone's machine. It does not publish.
-# The build context is the repository root, which is what `sbx` uses for a
-# descriptor that sits there.
-
 name: Build sbx kit
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - koding-agent.yaml
-      - koding-agent.dockerfile
-      - kit/**
-      - src/**
-      - pyproject.toml
-      - uv.lock
-      - .dockerignore
-      - .github/workflows/kit.yml
   pull_request:
     branches: [main]
     paths:
-      - koding-agent.yaml
-      - koding-agent.dockerfile
       - kit/**
-      - src/**
-      - pyproject.toml
-      - uv.lock
-      - .dockerignore
       - .github/workflows/kit.yml
 
 jobs:
@@ -34,20 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-
       - uses: docker/setup-buildx-action@v4
-
-      # The descriptor's `# syntax=` line selects the kit frontend. The build
-      # runs the Dockerfile's version gate and `koding-agent --version`.
-      - name: Build the kit
-        uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@v7
         with:
-          context: .
-          file: koding-agent.yaml
-          load: true
-          tags: koding-agent-kit:ci
-
-      - name: Version through the launcher, offline
-        run: |
-          docker run --rm --network none --entrypoint sh koding-agent-kit:ci \
-            -lc "koding-agent --version"
+          context: kit/koding-agent
+          file: kit/koding-agent/koding-agent.yaml

@@ -16,10 +16,10 @@ updates:
     schedule:
       interval: "monthly"
 
-  # Base images: ./Dockerfile and koding-agent.dockerfile (the sbx kit). The kit
-  # pin is <tag>@<digest>; Dependabot needs both halves, a comparable tag so a
-  # new release is proposed and a digest so a rebuild of the same tag is.
+  # Base images: the development Dockerfile and the sbx kit.
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/"
+      - "/kit/koding-agent"
     schedule:
       interval: "monthly"

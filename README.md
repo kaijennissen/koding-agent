@@ -210,17 +210,17 @@ Notes:
 
 ## Running in a Docker sandbox
 
-For [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`), the repository
-is also a sandbox kit: a microVM where the OpenRouter key stays on the host and egress
-is limited to an allowlist. The kit is built from this checkout, so it ships the code
-next to it. Setup, network policy and limits are in [docs/sbx-kit.md](docs/sbx-kit.md).
+[`kit/koding-agent`](kit/koding-agent) is a kit for
+[Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`). It runs a released
+version of koding-agent in a microVM, on OpenRouter. The API key stays on the host and
+network access is limited to an allowlist.
 
 ```sh
 sbx secret set openrouter
-sbx run /path/to/koding-agent --name koding-agent /path/to/target-repo
+sbx run ./kit/koding-agent --name my-repo /path/to/my-repo
 ```
 
-The kit supports OpenRouter only.
+Setup, network access and limits are in [docs/sbx-kit.md](docs/sbx-kit.md).
 
 ## Architecture
 
