@@ -15,7 +15,14 @@ from pathlib import Path
 from typing import Literal
 
 from koding_agent import __version__
-from koding_agent.banner import RESET, print_banner, prompt_text
+from koding_agent.banner import (
+    DEFAULT_LOGO_COLOURS,
+    LOGO_COLOURS,
+    RESET,
+    LogoColours,
+    print_banner,
+    prompt_text,
+)
 from koding_agent.commands import canonical, parse_slash
 from koding_agent.console import RED, print_event
 from koding_agent.core import (
@@ -81,6 +88,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_THEME,
         choices=THEME_NAMES,
         help="colour theme of the TUI (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--logo",
+        dest="logo_colours",
+        default=DEFAULT_LOGO_COLOURS,
+        choices=LOGO_COLOURS,
+        help="colours of the banner logo: one gradient, or one colour per letter "
+        "(default: %(default)s)",
     )
     parser.add_argument(
         "-m",
@@ -199,13 +214,17 @@ async def run_plain(
     skills: SkillLibrary,
     cwd: Path,
     context: Context | None = None,
+    logo_colours: LogoColours = DEFAULT_LOGO_COLOURS,
 ) -> None:
     async with open_provider(cfg) as provider:
 
         def start_session() -> list[Message]:
             """A new history (system prompt only), announced with the banner."""
             print_banner(
-                provider.model, context.path.name if context else None, skills.skills
+                provider.model,
+                context.path.name if context else None,
+                skills.skills,
+                logo_colours,
             )
             return initial_messages(
                 context, skills.catalog(), command_timeout=command_timeout, cwd=cwd
@@ -256,6 +275,7 @@ async def run_tui(
     cwd: Path,
     theme: str,
     context: Context | None = None,
+    logo_colours: LogoColours = DEFAULT_LOGO_COLOURS,
 ) -> None:
     from koding_agent.tui.app import AgentApp  # keeps Textual off the -p path
 
@@ -271,6 +291,7 @@ async def run_tui(
             context=context,
             cwd=cwd,
             theme=theme,
+            logo_colours=logo_colours,
         )
         await app.run_async()
 
@@ -311,6 +332,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         skills=skills,
                         cwd=cwd,
                         context=context,
+                        logo_colours=args.logo_colours,
                     )
                 )
             case "tui":
@@ -329,6 +351,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
                         cwd=cwd,
                         context=context,
                         theme=args.theme,
+                        logo_colours=args.logo_colours,
                     )
                 )
     except LlmError as e:

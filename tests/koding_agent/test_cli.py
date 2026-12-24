@@ -55,6 +55,23 @@ def test_theme(argv: list[str], expected: str) -> None:
     assert parse_args(argv).theme == expected
 
 
+@pytest.mark.parametrize(
+    "argv,expected",
+    [
+        pytest.param([], "gradient", id="default"),
+        pytest.param(["--logo", "letters"], "letters", id="letters"),
+    ],
+)
+def test_logo_colours(argv: list[str], expected: str) -> None:
+    assert parse_args(argv).logo_colours == expected
+
+
+def test_unknown_logo_colours_are_rejected() -> None:
+    with pytest.raises(SystemExit) as exc:
+        parse_args(["--logo", "rainbow"])
+    assert exc.value.code == 2
+
+
 def test_unknown_theme_is_rejected() -> None:
     with pytest.raises(SystemExit) as exc:
         parse_args(["--theme", "neon"])
