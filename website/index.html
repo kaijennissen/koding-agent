@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A small, visible coding-agent loop.">
+    <meta name="theme-color" content="#e7e3d8">
+    <title>koding agent — small loop, real code</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <aside class="chapter-nav">
+      <a class="wordmark" href="#" aria-label="Koding Agent home">
+        <img src="assets/headline-light.svg" alt="koding agent">
+      </a>
+      <nav aria-label="Chapter navigation">
+        <a class="active" href="#overview"><span>01</span> overview</a>
+        <a href="#loop"><span>02</span> the protocol</a>
+        <a href="#interfaces"><span>03</span> interfaces</a>
+        <a href="#install"><span>04</span> install</a>
+        <a href="#safety"><span>05</span> container</a>
+      </nav>
+      <div class="nav-meta">
+        <span>v0.4.3</span>
+        <span>python 3.14</span>
+        <a href="https://github.com/kaijennissen/koding-agent/blob/main/LICENSE">mit license ↗</a>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <p>chapter 01 / overview</p>
+        <div>
+          <span>ollama / openrouter</span>
+          <a href="https://github.com/kaijennissen/koding-agent">github ↗</a>
+        </div>
+      </header>
+
+      <section class="hero chapter" id="overview">
+        <div class="hero-copy">
+          <p class="eyebrow">a coding agent, in the open</p>
+          <h1>small loop.<br><em>real code.</em></h1>
+          <p class="lede">A coding agent you can read from prompt to shell command. Built in Python, bounded by time and turns, and deliberately short on magic.</p>
+          <div class="actions">
+            <a class="button primary" href="#install">start the agent ↓</a>
+            <a class="button" href="https://github.com/kaijennissen/koding-agent">read the source ↗</a>
+          </div>
+          <div class="hero-metrics">
+            <div><strong>1</strong><span>action protocol</span></div>
+            <div><strong>3</strong><span>interfaces</span></div>
+            <div><strong>0</strong><span>hidden agent magic</span></div>
+          </div>
+        </div>
+
+        <div class="terminal-wrap">
+          <div class="terminal-shadow" aria-hidden="true"></div>
+          <div class="terminal" aria-label="Koding Agent terminal session">
+            <div class="terminal-bar">
+              <span>session: fix-timeout</span>
+              <span class="running"><i></i> running</span>
+            </div>
+            <div class="terminal-body">
+              <p><span class="terminal-user">you ›</span> fix the failing test</p>
+              <div class="tool-row">
+                <span>⌁ bash</span>
+                <code>uv run pytest -q</code>
+              </div>
+              <p class="terminal-output">1 failed, 42 passed in 1.2s</p>
+              <p><span class="terminal-user">agent ›</span> inspecting the timeout path</p>
+              <div class="tool-row">
+                <span>⌁ bash</span>
+                <code>sed -n '80,160p' core/loop.py</code>
+              </div>
+              <p class="terminal-output">timeout comes from the parent task</p>
+              <p class="terminal-success">✓ patch applied · tests passing</p>
+              <p class="terminal-input"><span class="terminal-user">you ›</span> <i></i></p>
+            </div>
+            <div class="terminal-status">
+              <span>turn 04 / 10</span>
+              <span>tools 3</span>
+              <span>context 6.8k</span>
+            </div>
+          </div>
+          <p class="terminal-caption">the interface is the explanation.</p>
+        </div>
+      </section>
+
+      <section class="chapter loop-chapter" id="loop">
+        <header class="chapter-heading">
+          <span>02 / the protocol</span>
+          <h2>one useful loop.</h2>
+          <p>The model responds with either a shell action or a final answer. The result returns to the model until the task is done.</p>
+        </header>
+        <div class="loop-diagram">
+          <article>
+            <span>01</span>
+            <h3>prompt</h3>
+            <p>A bounded task and project context enter the model.</p>
+            <code>fix the failing test</code>
+          </article>
+          <b aria-hidden="true">→</b>
+          <article>
+            <span>02</span>
+            <h3>act</h3>
+            <p>The model chooses a small, inspectable shell action.</p>
+            <code>&lt;bash&gt;pytest -q&lt;/bash&gt;</code>
+          </article>
+          <b aria-hidden="true">→</b>
+          <article>
+            <span>03</span>
+            <h3>observe</h3>
+            <p>stdout, stderr, exit status, and timing return as evidence.</p>
+            <code>1 failed / 42 passed</code>
+          </article>
+          <b class="return-arrow" aria-hidden="true">↺</b>
+          <article class="decision-card">
+            <span>04</span>
+            <h3>decide</h3>
+            <p>Repeat with more evidence, or exit with a final answer.</p>
+            <code>again → or &lt;exit&gt;</code>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter interface-chapter" id="interfaces">
+        <header class="chapter-heading">
+          <span>03 / interfaces</span>
+          <h2>same core.<br>three surfaces.</h2>
+          <p>The core stays independent from presentation. Pick the interface that fits the work.</p>
+        </header>
+        <div class="interface-layout">
+          <div class="interface-tabs" role="tablist" aria-label="Agent interfaces">
+            <button type="button" role="tab" aria-selected="true" data-mode="tui">01 / tui <span>interactive workspace</span></button>
+            <button type="button" role="tab" aria-selected="false" data-mode="headless">02 / headless <span>scripts and ci</span></button>
+            <button type="button" role="tab" aria-selected="false" data-mode="plain">03 / plain <span>line-based repl</span></button>
+          </div>
+          <div class="interface-detail">
+            <figure>
+              <div class="figure-top"><span>koding-agent / live tools</span><span>local</span></div>
+              <img src="assets/startup-banner.png" alt="Koding Agent TUI showing a conversation and live tool calls">
+            </figure>
+            <div class="interface-description" aria-live="polite">
+              <span class="mode-name">01 / tui</span>
+              <h3>Conversation and evidence, side by side.</h3>
+              <p class="mode-copy">An interactive Textual workspace with live tool status. Press Tab to hide the tools, Ctrl+N to start over, and Ctrl+J to add a line.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter install-chapter" id="install">
+        <header class="chapter-heading">
+          <span>04 / install</span>
+          <h2>clone. sync.<br><em>run bounded.</em></h2>
+          <p>Start with a small task. Use a turn budget until you know what the model is doing.</p>
+        </header>
+        <div class="quick-start">
+          <header><span>quick-start.sh</span><button class="copy-button" type="button">copy commands</button></header>
+          <pre><code><span>$</span> git clone https://github.com/kaijennissen/koding-agent
+<span>$</span> cd koding-agent
+<span>$</span> uv sync
+<span>$</span> uv run koding-agent -p "list the files in this repo" -t 10</code></pre>
+        </div>
+      </section>
+
+      <section class="chapter safety-chapter" id="safety">
+        <span class="chapter-number">05 / container</span>
+        <div>
+          <h2>Danger is part<br>of the interface.</h2>
+          <p>The agent executes model-written shell commands without filtering. Use the documented container, a throwaway clone, and a turn budget.</p>
+          <a href="https://github.com/kaijennissen/koding-agent#running-in-a-container">open container instructions ↗</a>
+        </div>
+        <div class="safety-mark" aria-hidden="true">!</div>
+      </section>
+
+      <footer>
+        <p>koding agent / v0.4.3</p>
+        <p>made to be understood, not merely used.</p>
+        <a href="https://github.com/kaijennissen/koding-agent">github ↗</a>
+      </footer>
+    </main>
+    <script src="script.js"></script>
+  </body>
+</html>
