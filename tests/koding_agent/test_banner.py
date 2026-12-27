@@ -1,26 +1,9 @@
 """The banner shows name, version and model, and stays plain without colour."""
 
-import re
-
 import pytest
 
 from koding_agent import __version__
-from koding_agent.banner import (
-    BRAND,
-    GRADIENT,
-    LOGO,
-    LOGO_COLOURS,
-    LogoColours,
-    render_banner,
-    render_logo,
-    render_prompt,
-)
-
-
-def colours_used(lines: list[str]) -> set[str]:
-    """'#RRGGBB' of every 24-bit foreground or background escape in `lines`."""
-    found = re.findall(r"\033\[[34]8;2;(\d+);(\d+);(\d+)m", "".join(lines))
-    return {"#" + "".join(f"{int(c):02X}" for c in rgb) for rgb in found}
+from koding_agent.banner import render_banner, render_logo, render_prompt
 
 
 def test_plain_banner_has_name_version_and_model() -> None:
@@ -36,58 +19,80 @@ def test_color_banner_uses_ansi_codes() -> None:
     assert "\033[" in render_banner("some-model", color=True)
 
 
-def test_logo_pixels_are_a_rectangle_of_gradient_stops() -> None:
-    assert len(LOGO) % 2 == 0  # two pixel rows per terminal line
-    assert len({len(row) for row in LOGO}) == 1
-    assert set("".join(LOGO)) == {*GRADIENT, "."}
-    assert {letter for letter, _ in GRADIENT.values()} == set("kai")
+EXPECTED_PLAIN_LOGO = [
+    "                  ▄██       ",
+    "                 ▄█ ██      ",
+    "                ▄█ ▄ █      ",
+    "               █▀▄██▄██     ",
+    "              █▀▄█ ▀█ █     ",
+    "            ▄█▀▄█   █▄██    ",
+    "           ▄█ █▀    ▀█ █    ",
+    "▄▄        ▄█ █▀      █▄██   ",
+    "██▀█▄▄   █▀▄█▀       ▀█ █   ",
+    " █   ▀█▄█▀ █▄         █▄██  ",
+    " ██   ▄█▀▀█▄▀▀█▄▄     ▀█ █  ",
+    "  █  ▄█    ▀▀█▄▄▀█▄▄   █▄██ ",
+    "  ██▄█         ▀█▄▄▀▀█▄██ █ ",
+    "   █▀             ▀▀█▄▀▀█▄██",
+    "                     ▀▀███▀▀",
+]
 
 
-def test_letters_paint_only_the_three_brand_colours() -> None:
-    assert colours_used(render_logo(color=True, colours="letters")) == set(
-        BRAND.values()
+def test_plain_logo_matches_reviewed_snapshot() -> None:
+    assert render_logo(color=False) == EXPECTED_PLAIN_LOGO
+    assert render_logo(color=False, colours="letters") == EXPECTED_PLAIN_LOGO
+
+
+@pytest.fixture
+def tiny_logo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Four cell cases: top only, different halves, same halves, bottom only."""
+    monkeypatch.setattr("koding_agent.banner.LOGO", ("kia..", ".kai."))
+    monkeypatch.setattr(
+        "koding_agent.banner.GRADIENT",
+        {
+            "k": ("k", "#010203"),
+            "i": ("i", "#040506"),
+            "a": ("a", "#070809"),
+        },
     )
 
 
-def test_gradient_paints_every_stop_and_is_the_default() -> None:
-    gradient = render_logo(color=True, colours="gradient")
-
-    assert colours_used(gradient) == {colour for _, colour in GRADIENT.values()}
-    assert render_logo(color=True) == gradient
-
-
-@pytest.mark.parametrize("colours", LOGO_COLOURS)
-def test_plain_logo_is_the_same_for_every_colouring(colours: LogoColours) -> None:
-    assert render_logo(color=False, colours=colours) == render_logo(color=False)
-
-
-def test_plain_logo_draws_each_pixel_pair_as_one_block_cell() -> None:
-    lines = render_logo(color=False)
-    lit_cells = sum(
-        t != "." or b != "."
-        for top, bottom in zip(LOGO[::2], LOGO[1::2], strict=True)
-        for t, b in zip(top, bottom, strict=True)
+def test_gradient_colours_each_pixel_and_is_the_default(
+    tiny_logo: None,
+) -> None:
+    expected = (
+        "\033[38;2;1;2;3m▀\033[0m"
+        "\033[38;2;4;5;6m\033[48;2;1;2;3m▀\033[0m"
+        "\033[38;2;7;8;9m█\033[0m"
+        "\033[38;2;4;5;6m▄\033[0m"
+        " "
     )
 
-    assert len(lines) == len(LOGO) // 2
-    assert {len(line) for line in lines} == {len(LOGO[0])}
-    assert sum(ch in "▀▄█" for line in lines for ch in line) == lit_cells
-    assert "\033[" not in "".join(lines)
+    assert render_logo(color=True) == [expected]
+    assert render_logo(color=True) == render_logo(color=True, colours="gradient")
 
 
-def test_colour_logo_stacks_two_colours_in_one_cell() -> None:
-    # "▀" with the top pixel as foreground and the bottom one as background
-    assert any("\033[48;2;" in line for line in render_logo(color=True))
+def test_letters_paint_each_pixel_with_its_own_brand_colour(
+    tiny_logo: None,
+) -> None:
+    expected = (
+        "\033[38;2;255;0;212m▀\033[0m"
+        "\033[38;2;169;255;23m\033[48;2;255;0;212m▀\033[0m"
+        "\033[38;2;0;111;255m█\033[0m"
+        "\033[38;2;169;255;23m▄\033[0m"
+        " "
+    )
+
+    assert render_logo(color=True, colours="letters") == [expected]
 
 
 def test_all_text_sits_to_the_right_of_the_logo_in_order() -> None:
     lines = render_banner("m", color=False, context="AGENTS.md").splitlines()
-    logo = render_logo(color=False)
 
-    assert len(lines) == len(logo)
-    text = [
-        line.removeprefix(art).strip() for line, art in zip(lines, logo, strict=True)
-    ]
+    assert len(lines) == len(EXPECTED_PLAIN_LOGO)
+    assert [line[:28] for line in lines] == EXPECTED_PLAIN_LOGO
+    # The 28-column snapshot plus the three-space gap puts text at column 31.
+    text = [line[31:].strip() for line in lines]
     assert [t for t in text if t] == [
         "koding agent",
         f"v{__version__} · type 'exit' to quit",
