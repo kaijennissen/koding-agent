@@ -74,6 +74,22 @@ class TestLoadSkills:
 
         assert list(library.skills) == ["git", "pdf"]  # sorted by folder
 
+    def test_model_disabled_skill_is_hidden_from_catalog_but_resolves(
+        self, tmp_path: Path
+    ) -> None:
+        write_skill(tmp_path, "pdf", PDF_MD)
+        write_skill(
+            tmp_path,
+            "hidden",
+            "---\nname: hidden-name\ndescription: Hidden\n"
+            "disable-model-invocation: true\n---\nbody",
+        )
+
+        library = load_skills(tmp_path)
+
+        assert library.catalog() == "- pdf: Work with PDFs"
+        assert library.resolve("hidden-name") is not None
+
     def test_duplicate_names_raise(self, tmp_path: Path) -> None:
         write_skill(tmp_path, "a", PDF_MD)
         write_skill(tmp_path, "b", PDF_MD)
