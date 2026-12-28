@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1300" height="350" viewBox="0 0 1300 350" role="img" aria-labelledby="title description">
   <title id="title">koding agent</title>
-  <desc id="description">The KAI knot beside a terminal prompt: give the agent a task.</desc>
+  <desc id="description">A coding agent written in Python, shown with the KAI knot and an example task: fix the failing test.</desc>
   <rect x="0.5" y="0.5" width="1299" height="349" rx="8" fill="#111411" stroke="#323e3a"/>
   <path d="M8 1h1284a7 7 0 0 1 7 7v36H1V8a7 7 0 0 1 7-7z" fill="#252a29"/>
   <circle cx="26" cy="22" r="6" fill="#ff5f57"/>
@@ -30,9 +30,10 @@
   <path fill="#F12CD8" d="M94 178h7v7h-7zM101 185h7v7h-7zM108 185h7v7h-7zM108 192h7v7h-7zM115 192h7v7h-7zM122 192h7v7h-7zM122 199h7v7h-7zM129 199h7v7h-7zM129 206h7v7h-7z"/>
   <g font-family="DejaVu Sans Mono,Consolas,monospace">
     <text x="389" y="130" fill="#f2f4f3" font-size="43" font-weight="bold" letter-spacing="-2">koding agent</text>
-    <text x="390" y="190" font-size="22"><tspan fill="#ff00d4">❯</tspan><tspan fill="#006fff">❯</tspan><tspan fill="#a9ff17">❯</tspan><tspan fill="#f2f4f3"> give the agent a task</tspan></text>
-    <rect x="749" y="171" width="12" height="25" fill="#a9ff17"/>
-    <text x="391" y="250" fill="#a3afa9" font-size="16">a small coding agent, built from scratch</text>
-    <text x="391" y="284" fill="#929f98" font-size="15">local models  /  openrouter  /  your terminal</text>
+    <path d="M715 96v41" stroke="#66736c" stroke-width="1.5"/>
+    <text x="740" y="114" fill="#d5ddda" font-size="17">a coding agent</text>
+    <text x="740" y="137" fill="#d5ddda" font-size="17">written in Python</text>
+    <text x="390" y="205" font-size="22"><tspan fill="#ff00d4">❯</tspan><tspan fill="#006fff">❯</tspan><tspan fill="#a9ff17">❯</tspan><tspan fill="#f2f4f3"> fix the failing test</tspan></text>
+    <rect x="735" y="186" width="12" height="25" fill="#a9ff17"/>
   </g>
 </svg>
