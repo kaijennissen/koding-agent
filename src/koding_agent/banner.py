@@ -1,12 +1,4 @@
-"""Start-up banner and input prompt for koding agent.
-
-The logo is the KAI knot: one closed stroke that spells k, a and i, drawn
-as pixel art in the three brand colours, either blended into one gradient
-(the default) or one colour per letter. The name next to it is plain bold:
-"koding agent" has no "i", so there is no letter to carry the lime. Colour
-is dropped when stdout is not a terminal or when NO_COLOR is set
-(https://no-color.org); the logo keeps its shape in plain block characters.
-"""
+"""Start-up banner and input prompt for koding agent."""
 
 import os
 import sys
