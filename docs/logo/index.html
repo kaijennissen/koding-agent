@@ -46,15 +46,17 @@ h2{font-size:15px;font-weight:650;margin:0}
 <section class="card">
   <header><h2><span class="num">B</span>Pencil construction drawing</h2></header>
   <div class="ctl">
-    <span><span class="label">Pencil</span><span class="seg" data-ctl="pencil.ink"><button data-v="graphite">Graphite</button><button data-v="colour">Colour pencil</button><button data-v="blueprint">Blueprint</button></span></span>
+    <span><span class="label">Pencil</span><span class="seg" data-ctl="pencil.ink"><button data-v="graphite">Graphite</button><button data-v="colour">Colour pencil</button><button data-v="colour-dark">Colour pencil, dark</button><button data-v="blueprint">Blueprint</button></span></span>
     <span><span class="label">Construction</span><span class="seg" data-ctl="pencil.level"><button data-v="off">Off</button><button data-v="light">Run-on</button><button data-v="full">Full guides</button></span></span>
+    <span><span class="label">Fill</span><span class="seg" data-ctl="pencil.fill"><button data-v="blank">Blank</button><button data-v="wash">Colour wash</button></span></span>
+    <span><span class="label">Axes</span><span class="seg" data-ctl="pencil.marks"><button data-v="on">On</button><button data-v="off">Off</button></span></span>
     <span><span class="label">Grid</span><span class="seg" data-ctl="pencil.grid"><button data-v="off">Off</button><button data-v="on">On</button></span></span>
     <span><span class="label">Paper wobble</span><span class="seg" data-ctl="pencil.wobble"><button data-v="off">Off</button><button data-v="on">On</button></span></span>
   </div>
   <div class="stage" id="stage-pencil"></div>
   <div class="notes">
     <div><b>Drawn, not filled</b>Every visible edge is a pencil stroke that runs slightly past its corner, bows a little and sometimes gets a second pass. Beams are paper-coloured, so whatever passes behind them is hidden.</div>
-    <div><b>Shading as hatching</b>Tops stay bare, left faces get one hatch, right faces are cross-hatched, all at one hand's angle.</div>
+    <div><b>Shading as hatching</b>Tops stay bare, left faces get one hatch, right faces are cross-hatched, all at one hand's angle. Colour wash (colour pencil only) adds each face's colour under the hatching; the README header uses it.</div>
     <div><b>Orientation</b>Run-on lets each long edge continue past its beam. Full guides extends every edge line across the sheet. The red tripod names the three axes.</div>
   </div>
 </section>

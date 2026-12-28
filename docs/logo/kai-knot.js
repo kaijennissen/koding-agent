@@ -6,7 +6,7 @@
 //   B  pencil  a hand-drawn construction drawing: outlines, hatching and orientation lines
 //
 // Runs in the browser (index.html loads it) and in Node, without dependencies:
-//   node docs/logo/kai-knot.js        rewrites the SVG exports next to this file
+//   node docs/logo/kai-knot.js        rewrites the SVG exports next to this file and the README header
 "use strict";
 
 /* ============================================================ colour (OKLab / OKLCH) */
@@ -241,9 +241,15 @@ function gridLines(style) {   // the three lattice directions through every latt
 }
 
 /* ============================================================ B: pencil */
+// Colour pencils (`pal` set) take their colours from the blend palette: outlines and hatching are the
+// palette colour shifted in lightness, and `wash` is how much of each face's lit colour goes into the
+// paper. On dark paper the wash steps run the other way (tops get the most), so tops stay the lightest.
 const INK = {
   graphite: { paper: "#F3EFE6", line: "#2C2B29", hatch: "#3A3936", guide: "#59606C", mark: "#B5452B" },
-  colour: { paper: "#F5F1E8", line: null, hatch: null, guide: "#6A6E78", mark: "#2C2B29" },
+  colour: { paper: "#F5F1E8", guide: "#6A6E78", mark: "#2C2B29",
+    pal: "light", lineShift: -0.1, hatchShift: 0, wash: { top: 0.3, left: 0.35, right: 0.45 } },
+  "colour-dark": { paper: "#111411", guide: "#7C8580", mark: "#E8E4DA",
+    pal: "dark", lineShift: 0.04, hatchShift: -0.12, wash: { top: 0.55, left: 0.38, right: 0.22 } },
   blueprint: { paper: "#123E74", line: "#EEF4FF", hatch: "#D2E3FF", guide: "#8DB6EE", mark: "#FFD37A" },
 };
 // one hand-drawn stroke: ends that stop short or run on, a slight bow, a little jitter
@@ -278,11 +284,27 @@ function clipLine(quad, n, off, dir) {   // the line n.p = off against a convex 
 }
 // shading as hatching at one hand's angle: tops bare, left faces single hatch, right faces cross-hatched
 const HATCH = { top: [], left: [[62, 0.36]], right: [[62, 0.3], [-24, 0.34]] };
+function labMix(h1, h2, t) { const a = hex2lab(h1), b = hex2lab(h2); return lab2hex(...a.map((v, i) => v + (b[i] - v) * t)); }
+// a box face cut into short pieces along its beam, each with its loop position s (for the colour blend)
+function facePieces(box, f, k = 2) {
+  const q = f.quad, ax = box.axis, mid = Q => [0, 1, 2].map(i => Q.reduce((m, p) => m + p[i], 0) / Q.length);
+  if (ax === f.n) return [[q, box.sOf(mid(q))]];   // the end of a beam
+  const lo = Math.min(...q.map(p => p[ax])), hi = Math.max(...q.map(p => p[ax])), n = Math.max(1, Math.round((hi - lo) * k));
+  const out = [];
+  for (let j = 0; j < n; j++) {
+    const a0 = lo + (hi - lo) * j / n, a1 = lo + (hi - lo) * (j + 1) / n;
+    const Q = q.map(p => { const r = [...p]; r[ax] = Math.abs(p[ax] - lo) < 1e-9 ? a0 : a1; return r; });
+    out.push([Q, box.sOf(mid(Q))]);
+  }
+  return out;
+}
 // level: "off", "light" (each long edge runs on a little) or "full" (every edge line across the sheet)
-function pencilArt(ink, level) {
-  const I = INK[ink], rnd = rng(20261227), out = [];
-  const at = blendAt(PAL.light);
-  const lineCol = s => I.line || cool(at(s), -0.1, 1, 0), hatchCol = s => I.hatch || at(s);
+// fill: "blank" (bare paper) or "wash" (colour pencils only)
+function pencilArt(ink, level, fill = "blank") {
+  const I = INK[ink], rnd = rng(20261227), out = [], colour = !!I.pal;
+  const at = blendAt(PAL[I.pal || "light"]);
+  const lineCol = s => I.line || cool(at(s), I.lineShift, 1, 0);
+  const hatchCol = s => I.hatch || (I.hatchShift ? cool(at(s), I.hatchShift, 1, 0) : at(s));
   const W = { line: 0.085, hatch: 0.045, guide: 0.04 };
   const order = [...BOXES].sort((p, q) => p.key - q.key);
   // 1) construction: every long beam edge, run on past the beam and (faintly) all the way out
@@ -295,10 +317,11 @@ function pencilArt(ink, level) {
       stroke(out, along(qa, dd, -(1.2 + 2 * rnd())), along(qa, dd, len + 1.2 + 2 * rnd()), { col: I.guide, w: W.guide * 1.3, op: 0.32 }, rnd, { layer: "guide", jit: 0.02 });
     }
   }
-  // 2) the beams, back to front: paper fill (hides what is behind), hatching, outline
+  // 2) the beams, back to front: paper or washed fill (hides what is behind), hatching, outline
   for (const box of order) for (const f of box.faces) {
-    const quad = f.quad.map(P);
-    out.push({ t: "poly", layer: "art", pts: quad, fill: I.paper });
+    const quad = f.quad.map(P), amt = colour && fill === "wash" ? I.wash[f.name] : 0;
+    if (!amt) out.push({ t: "poly", layer: "art", pts: quad, fill: I.paper });
+    else for (const [Q, s] of facePieces(box, f)) out.push({ t: "poly", layer: "art", pts: Q.map(P), fill: labMix(I.paper, faces(at(s))[FIDX[f.name]], amt) });
     for (const [deg, sp] of HATCH[f.name]) {
       const th = deg * Math.PI / 180, dir = [Math.cos(th), -Math.sin(th)], n = [-dir[1], dir[0]];
       const ds = quad.map(p => n[0] * p[0] + n[1] * p[1]);
@@ -307,12 +330,12 @@ function pencilArt(ink, level) {
         if (!seg) continue;
         const mid = [(seg[0][0] + seg[1][0]) / 2, (seg[0][1] + seg[1][1]) / 2];
         const s = box.sOf(onPlane(mid, f.n, f.c));
-        stroke(out, seg[0], seg[1], { col: hatchCol(s), w: W.hatch, op: ink === "colour" ? 0.8 : 0.62 }, rnd, { under: 0.12, over: 0.06, jit: 0.03 });
+        stroke(out, seg[0], seg[1], { col: hatchCol(s), w: W.hatch, op: colour ? 0.8 : 0.62 }, rnd, { under: 0.12, over: 0.06, jit: 0.03 });
       }
     }
     for (const e of f.edges) for (const [pa, pb] of e.pieces) {
       const st = { w: W.line, op: 0.92 };
-      if (ink === "colour") { st.grad = [0, 0.25, 0.5, 0.75, 1].map(u => lineCol(box.sOf(pa.map((v, i) => v + (pb[i] - v) * u)))); st.col = st.grad[2]; }
+      if (colour) { st.grad = [0, 0.25, 0.5, 0.75, 1].map(u => lineCol(box.sOf(pa.map((v, i) => v + (pb[i] - v) * u)))); st.col = st.grad[2]; }
       else st.col = I.line;
       stroke(out, P(pa), P(pb), st, rnd, { over: 0.32, twice: 0.45, jit: 0.04 });
     }
@@ -333,7 +356,7 @@ function marks(ink) {
 const BG = { dark: "#111318", light: "#F7F7F5" };
 const GRID = { dark: "#9aa0ff", light: "#3a3f9a" };
 const DEFAULTS = { colour: { mode: "blend", stage: "dark", grid: "off" },
-  pencil: { ink: "graphite", level: "light", grid: "off", wobble: "on" } };
+  pencil: { ink: "graphite", level: "light", grid: "off", wobble: "on", fill: "blank", marks: "on" } };
 
 // the primitives, background and frame for one drawing
 function scene(kind, options = {}) {
@@ -342,7 +365,7 @@ function scene(kind, options = {}) {
   if (kind === "colour") {
     prims = colourArt(S.mode, S.stage); bg = BG[S.stage]; grid = { col: GRID[S.stage], w: 0.06, op: 0.16 }; pad = 2.2;
   } else {
-    prims = [...pencilArt(S.ink, S.level), ...marks(S.ink)]; bg = INK[S.ink].paper; grid = { col: INK[S.ink].guide, w: 0.03, op: 0.18 }; pad = 3;
+    prims = [...pencilArt(S.ink, S.level, S.fill), ...(S.marks === "on" ? marks(S.ink) : [])]; bg = INK[S.ink].paper; grid = { col: INK[S.ink].guide, w: 0.03, op: 0.18 }; pad = 3;
   }
   const F = frameFor(prims, pad);
   if (S.grid === "on") prims.unshift(...gridLines(grid));
@@ -364,8 +387,9 @@ const tag = (name, attrs, body) => {
 };
 const HAND = '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
 
-// one self-contained SVG document; `id` keeps filter ids unique when several sit on one page
-function svg(kind, options = {}, id = "kai") {
+// one self-contained SVG document; `id` keeps filter ids unique when several sit on one page,
+// `root` overrides the root element's attributes (to nest the drawing in another SVG)
+function svg(kind, options = {}, id = "kai", root = {}) {
   const { prims, bg, F, wobble } = scene(kind, options);
   const n = v => (+v).toFixed(2), T = p => `${n((p[0] - F.x0) * U)},${n((p[1] - F.y0) * U)}`;
   const W = F.w * U, H = F.h * U, layers = { grid: [], guide: [], art: [], mark: [] };
@@ -393,8 +417,39 @@ function svg(kind, options = {}, id = "kai") {
   const groups = Object.entries(layers).filter(([, g]) => g.length).map(([name, g]) =>
     tag("g", { "stroke-linecap": "round", "stroke-linejoin": "round", filter: wobble && name !== "grid" ? `url(#${id}-wob)` : null }, g.join(""))).join("");
   const grain = wobble ? tag("rect", { width: n(W), height: n(H), filter: `url(#${id}-grain)`, opacity: 0.35 }) : "";
-  return tag("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${n(W)} ${n(H)}`, width: Math.round(W), height: Math.round(H) },
+  return tag("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${n(W)} ${n(H)}`, width: Math.round(W), height: Math.round(H), ...root },
     defs + tag("rect", { width: n(W), height: n(H), fill: bg }) + groups + grain);
+}
+
+/* ============================================================ README header */
+// the README logo: colour pencil, every face washed, no wobble (so no filters) and no axis labels (so no fonts)
+const readmeLogo = theme => ["pencil", { ink: theme === "dark" ? "colour-dark" : "colour", level: "light", fill: "wash", wobble: "off", marks: "off" }];
+// terminal window colours; the dark one is the original README header's
+const WINDOW = {
+  light: { border: "#D9D1BF", bar: "#E8E2D4", title: "#6A665C", name: "#2C2B29", rule: "#A39C8C", tagline: "#3A3936" },
+  dark: { border: "#323E3A", bar: "#252A29", title: "#AAB2AF", name: "#F2F4F3", rule: "#66736C", tagline: "#D5DDDA" },
+};
+// a terminal window on the drawing's paper: the logo where the TUI banner has it, then name, tagline and a prompt
+function readmeHeader(theme) {
+  const [kind, opts] = readmeLogo(theme), win = WINDOW[theme], pal = PAL[theme], mono = "DejaVu Sans Mono,Consolas,monospace";
+  const logo = svg(kind, opts, "kai", { xmlns: null, x: 40, y: 58, width: 320, height: 272 });
+  const text = (x, y, size, fill, body, more = {}) => tag("text", { x, y, fill, "font-size": size, ...more }, body);
+  const prompt = [pal.k, pal.a, pal.i].map(c => tag("tspan", { fill: c }, "❯")).join("") + tag("tspan", { fill: win.name }, " fix the failing test");
+  return tag("svg", { xmlns: "http://www.w3.org/2000/svg", width: 1300, height: 350, viewBox: "0 0 1300 350", role: "img", "aria-labelledby": "title description" },
+    tag("title", { id: "title" }, "koding agent") +
+    tag("desc", { id: "description" }, "A coding agent written in Python, shown with the KAI knot drawn in colour pencil and an example task: fix the failing test.") +
+    tag("rect", { x: 0.5, y: 0.5, width: 1299, height: 349, rx: 8, fill: INK[opts.ink].paper, stroke: win.border }) +
+    tag("path", { d: "M8 1h1284a7 7 0 0 1 7 7v36H1V8a7 7 0 0 1 7-7z", fill: win.bar }) +
+    [[26, "#ff5f57"], [46, "#febc2e"], [66, "#28c840"]].map(([cx, fill]) => tag("circle", { cx, cy: 22, r: 6, fill })).join("") +
+    text(650, 28, 14, win.title, "koding agent", { "text-anchor": "middle", "font-family": mono }) +
+    logo +
+    tag("g", { "font-family": mono },
+      text(389, 130, 43, win.name, "koding agent", { "font-weight": "bold", "letter-spacing": -2 }) +
+      tag("path", { d: "M715 96v41", stroke: win.rule, "stroke-width": 1.5 }) +
+      text(740, 114, 17, win.tagline, "a coding agent") +
+      text(740, 137, 17, win.tagline, "written in Python") +
+      text(390, 205, 22, null, prompt) +
+      tag("rect", { x: 735, y: 186, width: 12, height: 25, fill: pal.i })));
 }
 
 /* ============================================================ exports */
@@ -404,7 +459,11 @@ const EXPORTS = {
   "kai-knot-construction.svg": ["colour", { mode: "blend", stage: "dark", grid: "on" }],
   "kai-knot-pencil.svg": ["pencil", { ink: "graphite", level: "light" }],
   "kai-knot-pencil-guides.svg": ["pencil", { ink: "graphite", level: "full" }],
+  "kai-knot-readme-light.svg": readmeLogo("light"),
+  "kai-knot-readme-dark.svg": readmeLogo("dark"),
 };
+// the README picks one by colour scheme; relative to this folder
+const README_HEADERS = { light: "../images/terminal-header-light.svg", dark: "../images/terminal-header-dark.svg" };
 
 if (typeof module !== "undefined") {
   module.exports = { svg, scene, EXPORTS, DEFAULTS };
@@ -412,6 +471,10 @@ if (typeof module !== "undefined") {
     const fs = require("fs"), path = require("path");
     for (const [file, [kind, opts]] of Object.entries(EXPORTS)) {
       fs.writeFileSync(path.join(__dirname, file), svg(kind, opts) + "\n");
+      console.log("wrote", file);
+    }
+    for (const [theme, file] of Object.entries(README_HEADERS)) {
+      fs.writeFileSync(path.join(__dirname, file), readmeHeader(theme) + "\n");
       console.log("wrote", file);
     }
   }

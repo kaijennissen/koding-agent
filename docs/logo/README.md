@@ -12,8 +12,11 @@ counter-clockwise to match the angle of the banner's pixel logo.
 | `kai-knot-construction.svg` | A with the isometric construction grid. |
 | `kai-knot-pencil.svg` | B: graphite pencil construction drawing, edges run on. |
 | `kai-knot-pencil-guides.svg` | B with every edge line extended across the sheet. |
+| `kai-knot-readme-light.svg`, `kai-knot-readme-dark.svg` | B in colour pencil on light and dark paper, every face washed, no wobble and no axes: the README logo. |
+| `../images/terminal-header-light.svg`, `../images/terminal-header-dark.svg` | The README header: a terminal window on the drawing's paper with the README logo. The README shows the one matching the reader's colour scheme. |
 
-Regenerate the SVG files after changing the generator:
+Regenerate the SVG files, including the README header, after changing the
+generator:
 
 ```sh
 node docs/logo/kai-knot.js
@@ -21,4 +24,5 @@ node docs/logo/kai-knot.js
 
 The pencil drawings use an SVG filter for the paper wobble, and a
 handwriting font (Bradley Hand, falling back to other cursive fonts) for the
-axis labels, so they can look slightly different between viewers.
+axis labels, so they can look slightly different between viewers. The README
+logo uses neither, so it renders the same everywhere.
