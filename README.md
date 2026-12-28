@@ -1,5 +1,8 @@
 <h1>
-  <img src="docs/images/terminal-header.svg" alt="koding agent" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-header-dark.svg">
+    <img src="docs/images/terminal-header-light.svg" alt="koding agent" width="100%">
+  </picture>
 </h1>
 
 A coding agent built from scratch. It runs a small act → observe → decide loop: a

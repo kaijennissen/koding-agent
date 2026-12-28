@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>KAI impossible knot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;background:#0d0e11;color:#e8e8ea}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:20px;font-weight:650;margin:0 0 4px}
+h2{font-size:15px;font-weight:650;margin:0}
+.muted{color:#8b8d98}
+.seg{display:inline-flex;border:1px solid #2a2c33;border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:5px 11px;font-size:12.5px;color:#8b8d98}
+.seg button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.seg button+button{border-left:1px solid #2a2c33}
+.seg button[aria-pressed=true]{background:#1c1e24;color:#fff}
+.label{font-size:12px;color:#8b8d98;margin-right:6px}
+.card{border:1px solid #2a2c33;border-radius:14px;background:#15161a;margin:22px 0;overflow:hidden}
+.card header{padding:14px 18px;border-bottom:1px solid #2a2c33}
+.ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:10px 18px;border-bottom:1px solid #2a2c33}
+.num{color:#8b8d98;margin-right:8px;font-weight:500}
+.stage{display:flex;justify-content:center}
+.stage svg{width:100%;max-width:860px;height:auto;display:block}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:16px 18px 18px;font-size:13px}
+.notes b{display:block;font-weight:600;margin-bottom:2px}
+@media (max-width:760px){.notes{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<h1>KAI impossible knot</h1>
+<div class="muted">One closed square beam spells k, a and i. It sits on an isometric lattice, turned 14° counter-clockwise to match the knot banner logo. Both drawings come from <code>kai-knot.js</code>, which also writes the README headers (<code>node docs/logo/kai-knot.js</code>).</div>
+
+<section class="card">
+  <header><h2><span class="num">A</span>Colour</h2></header>
+  <div class="ctl">
+    <span><span class="label">Colour</span><span class="seg" data-ctl="colour.mode"><button data-v="blend">Blend</button><button data-v="letters">Letters</button><button data-v="mono">Mono</button></span></span>
+    <span><span class="label">Stage</span><span class="seg" data-ctl="colour.stage"><button data-v="dark">Dark</button><button data-v="light">Light</button></span></span>
+    <span><span class="label">Construction grid</span><span class="seg" data-ctl="colour.grid"><button data-v="off">Off</button><button data-v="on">On</button></span></span>
+  </div>
+  <div class="stage" id="stage-colour"></div>
+  <div class="notes">
+    <div><b>One strand</b>Stem, arm, i, the a's base, left leg and right leg, then the k's leg back into the stem. The arm passes over the k's leg, and the a's right leg over its base.</div>
+    <div><b>Why it's impossible</b>Every turn is a real right angle, but the strand comes back to its start one step nearer the viewer, like a Penrose staircase.</div>
+    <div><b>Colour</b>Blend holds each letter's brand colour and mixes only at the hand-offs, in OKLCH. The light is fixed: tops light, left faces mid, right faces dark.</div>
+  </div>
+</section>
+
+<section class="card">
+  <header><h2><span class="num">B</span>Pencil construction drawing</h2></header>
+  <div class="ctl">
+    <span><span class="label">Pencil</span><span class="seg" data-ctl="pencil.ink"><button data-v="graphite">Graphite</button><button data-v="colour">Colour pencil</button><button data-v="colour-dark">Colour pencil, dark</button><button data-v="blueprint">Blueprint</button></span></span>
+    <span><span class="label">Construction</span><span class="seg" data-ctl="pencil.level"><button data-v="off">Off</button><button data-v="light">Run-on</button><button data-v="full">Full guides</button></span></span>
+    <span><span class="label">Fill</span><span class="seg" data-ctl="pencil.fill"><button data-v="blank">Blank</button><button data-v="wash">Colour wash</button></span></span>
+    <span><span class="label">Axes</span><span class="seg" data-ctl="pencil.marks"><button data-v="on">On</button><button data-v="off">Off</button></span></span>
+    <span><span class="label">Grid</span><span class="seg" data-ctl="pencil.grid"><button data-v="off">Off</button><button data-v="on">On</button></span></span>
+    <span><span class="label">Paper wobble</span><span class="seg" data-ctl="pencil.wobble"><button data-v="off">Off</button><button data-v="on">On</button></span></span>
+  </div>
+  <div class="stage" id="stage-pencil"></div>
+  <div class="notes">
+    <div><b>Drawn, not filled</b>Every visible edge is a pencil stroke that runs slightly past its corner, bows a little and sometimes gets a second pass. Beams are paper-coloured, so whatever passes behind them is hidden.</div>
+    <div><b>Shading as hatching</b>Tops stay bare, left faces get one hatch, right faces are cross-hatched, all at one hand's angle. Colour wash (colour pencil only) adds each face's colour under the hatching; the README header uses it.</div>
+    <div><b>Orientation</b>Run-on lets each long edge continue past its beam. Full guides extends every edge line across the sheet. The red tripod names the three axes.</div>
+  </div>
+</section>
+</main>
+<script src="kai-knot.js"></script>
+<script>
+const STATE = { colour: { ...KaiKnot.DEFAULTS.colour, grid: "on" }, pencil: { ...KaiKnot.DEFAULTS.pencil } };
+function render(kind) { document.getElementById("stage-" + kind).innerHTML = KaiKnot.svg(kind, STATE[kind], kind); }
+function sync() {
+  document.querySelectorAll(".seg").forEach(seg => {
+    const [kind, key] = seg.dataset.ctl.split(".");
+    seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", STATE[kind][key] === b.dataset.v));
+  });
+}
+document.querySelectorAll(".seg").forEach(seg => seg.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const [kind, key] = seg.dataset.ctl.split("."); STATE[kind][key] = b.dataset.v; sync(); render(kind);
+}));
+sync(); render("colour"); render("pencil");
+</script></body></html>
