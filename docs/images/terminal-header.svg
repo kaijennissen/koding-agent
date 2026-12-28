@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="350" viewBox="0 0 1300 350" role="img" aria-labelledby="title description">
+  <title id="title">koding agent</title>
+  <desc id="description">The KAI knot beside a terminal prompt: give the agent a task.</desc>
+  <rect x="0.5" y="0.5" width="1299" height="349" rx="8" fill="#111411" stroke="#323e3a"/>
+  <path d="M8 1h1284a7 7 0 0 1 7 7v36H1V8a7 7 0 0 1 7-7z" fill="#252a29"/>
+  <circle cx="26" cy="22" r="6" fill="#ff5f57"/>
+  <circle cx="46" cy="22" r="6" fill="#febc2e"/>
+  <circle cx="66" cy="22" r="6" fill="#28c840"/>
+  <text x="650" y="28" text-anchor="middle" fill="#aab2af" font-family="DejaVu Sans Mono,Consolas,monospace" font-size="14">koding agent</text>
+  <path fill="#FF00D4" d="M185 136h7v7h-7zM178 143h7v7h-7zM185 143h7v7h-7zM171 150h7v7h-7zM178 150h7v7h-7zM171 157h7v7h-7zM164 164h7v7h-7zM171 164h7v7h-7zM164 171h7v7h-7zM87 178h7v7h-7zM157 178h7v7h-7zM164 178h7v7h-7zM87 185h7v7h-7zM94 185h7v7h-7zM150 185h7v7h-7zM157 185h7v7h-7zM87 192h7v7h-7zM94 192h7v7h-7zM150 192h7v7h-7zM94 199h7v7h-7zM143 199h7v7h-7zM150 199h7v7h-7zM94 206h7v7h-7zM136 206h7v7h-7zM143 206h7v7h-7zM94 213h7v7h-7zM101 213h7v7h-7zM136 213h7v7h-7zM143 213h7v7h-7zM94 220h7v7h-7zM101 220h7v7h-7zM129 220h7v7h-7zM136 220h7v7h-7zM101 227h7v7h-7zM129 227h7v7h-7zM101 234h7v7h-7zM122 234h7v7h-7zM129 234h7v7h-7zM101 241h7v7h-7zM108 241h7v7h-7zM122 241h7v7h-7zM101 248h7v7h-7zM108 248h7v7h-7zM115 248h7v7h-7zM122 248h7v7h-7zM108 255h7v7h-7zM115 255h7v7h-7zM108 262h7v7h-7z"/>
+  <path fill="#F95EC6" d="M192 115h7v7h-7zM199 115h7v7h-7zM192 122h7v7h-7zM185 129h7v7h-7zM192 129h7v7h-7z"/>
+  <path fill="#F47CBB" d="M206 94h7v7h-7zM213 94h7v7h-7zM206 101h7v7h-7zM199 108h7v7h-7zM206 108h7v7h-7z"/>
+  <path fill="#EE95AE" d="M220 73h7v7h-7zM213 80h7v7h-7zM220 80h7v7h-7zM213 87h7v7h-7z"/>
+  <path fill="#E6ACA0" d="M227 73h7v7h-7zM227 80h7v7h-7zM227 87h7v7h-7z"/>
+  <path fill="#DCC08F" d="M234 87h7v7h-7zM227 94h7v7h-7zM234 94h7v7h-7zM234 101h7v7h-7zM234 108h7v7h-7z"/>
+  <path fill="#D0D47B" d="M234 115h7v7h-7zM241 115h7v7h-7zM234 122h7v7h-7zM241 122h7v7h-7zM241 129h7v7h-7z"/>
+  <path fill="#C2E761" d="M241 136h7v7h-7zM241 143h7v7h-7zM248 143h7v7h-7zM241 150h7v7h-7zM248 150h7v7h-7z"/>
+  <path fill="#A2FA3F" d="M248 157h7v7h-7zM248 164h7v7h-7zM248 171h7v7h-7zM255 171h7v7h-7zM248 178h7v7h-7zM255 178h7v7h-7zM255 185h7v7h-7zM255 192h7v7h-7zM255 199h7v7h-7zM262 199h7v7h-7zM255 206h7v7h-7zM262 206h7v7h-7z"/>
+  <path fill="#82E485" d="M262 213h7v7h-7zM262 220h7v7h-7zM262 227h7v7h-7zM269 227h7v7h-7z"/>
+  <path fill="#6DD69F" d="M262 234h7v7h-7zM269 234h7v7h-7zM269 241h7v7h-7zM269 248h7v7h-7zM269 255h7v7h-7zM276 255h7v7h-7z"/>
+  <path fill="#59C7B5" d="M269 262h7v7h-7zM276 262h7v7h-7zM269 269h7v7h-7zM276 269h7v7h-7z"/>
+  <path fill="#2FA7D8" d="M234 241h7v7h-7zM234 248h7v7h-7zM241 248h7v7h-7zM241 255h7v7h-7zM248 255h7v7h-7z"/>
+  <path fill="#1995E7" d="M213 234h7v7h-7zM220 234h7v7h-7zM220 241h7v7h-7zM227 241h7v7h-7z"/>
+  <path fill="#0380F5" d="M192 220h7v7h-7zM199 220h7v7h-7zM199 227h7v7h-7zM206 227h7v7h-7zM206 234h7v7h-7z"/>
+  <path fill="#006FFF" d="M220 108h7v7h-7zM213 115h7v7h-7zM220 115h7v7h-7zM206 122h7v7h-7zM213 122h7v7h-7zM220 122h7v7h-7zM227 122h7v7h-7zM206 129h7v7h-7zM220 129h7v7h-7zM227 129h7v7h-7zM199 136h7v7h-7zM206 136h7v7h-7zM227 136h7v7h-7zM199 143h7v7h-7zM227 143h7v7h-7zM192 150h7v7h-7zM199 150h7v7h-7zM185 157h7v7h-7zM192 157h7v7h-7zM185 164h7v7h-7zM178 171h7v7h-7zM185 171h7v7h-7zM178 178h7v7h-7zM171 185h7v7h-7zM178 185h7v7h-7zM164 192h7v7h-7zM171 192h7v7h-7zM164 199h7v7h-7zM164 206h7v7h-7zM171 206h7v7h-7zM171 213h7v7h-7zM178 213h7v7h-7zM185 213h7v7h-7zM185 220h7v7h-7z"/>
+  <path fill="#726AF4" d="M227 150h7v7h-7zM234 150h7v7h-7zM227 157h7v7h-7zM234 157h7v7h-7zM234 164h7v7h-7zM234 171h7v7h-7zM234 178h7v7h-7zM241 178h7v7h-7zM234 185h7v7h-7zM241 185h7v7h-7zM241 192h7v7h-7zM241 199h7v7h-7zM241 206h7v7h-7zM248 206h7v7h-7zM241 213h7v7h-7zM248 213h7v7h-7z"/>
+  <path fill="#9863ED" d="M248 220h7v7h-7zM248 227h7v7h-7zM248 234h7v7h-7zM255 234h7v7h-7zM248 241h7v7h-7zM255 241h7v7h-7zM248 248h7v7h-7zM255 248h7v7h-7zM255 255h7v7h-7zM255 262h7v7h-7zM262 262h7v7h-7zM255 269h7v7h-7zM262 269h7v7h-7zM262 276h7v7h-7z"/>
+  <path fill="#B958E6" d="M192 241h7v7h-7zM199 241h7v7h-7zM199 248h7v7h-7zM206 248h7v7h-7zM213 248h7v7h-7zM213 255h7v7h-7zM220 255h7v7h-7zM227 255h7v7h-7zM227 262h7v7h-7zM234 262h7v7h-7zM234 269h7v7h-7zM241 269h7v7h-7zM248 269h7v7h-7zM248 276h7v7h-7zM255 276h7v7h-7z"/>
+  <path fill="#D747DE" d="M150 213h7v7h-7zM157 213h7v7h-7zM157 220h7v7h-7zM164 220h7v7h-7zM164 227h7v7h-7zM171 227h7v7h-7zM178 227h7v7h-7zM178 234h7v7h-7zM185 234h7v7h-7zM192 234h7v7h-7z"/>
+  <path fill="#F12CD8" d="M94 178h7v7h-7zM101 185h7v7h-7zM108 185h7v7h-7zM108 192h7v7h-7zM115 192h7v7h-7zM122 192h7v7h-7zM122 199h7v7h-7zM129 199h7v7h-7zM129 206h7v7h-7z"/>
+  <g font-family="DejaVu Sans Mono,Consolas,monospace">
+    <text x="389" y="130" fill="#f2f4f3" font-size="43" font-weight="bold" letter-spacing="-2">koding agent</text>
+    <text x="390" y="190" font-size="22"><tspan fill="#ff00d4">❯</tspan><tspan fill="#006fff">❯</tspan><tspan fill="#a9ff17">❯</tspan><tspan fill="#f2f4f3"> give the agent a task</tspan></text>
+    <rect x="749" y="171" width="12" height="25" fill="#a9ff17"/>
+    <text x="391" y="250" fill="#a3afa9" font-size="16">a small coding agent, built from scratch</text>
+    <text x="391" y="284" fill="#929f98" font-size="15">local models  /  openrouter  /  your terminal</text>
+  </g>
+</svg>
