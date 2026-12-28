@@ -25,7 +25,7 @@ from textual.reactive import reactive
 from textual.widgets import Footer, ListItem, ListView, Static, TextArea
 from textual.worker import WorkerCancelled
 
-from koding_agent.banner import render_banner
+from koding_agent.banner import DEFAULT_LOGO_COLOURS, LogoColours, render_banner
 from koding_agent.commands import canonical, parse_bang, parse_slash
 from koding_agent.core import (
     DEFAULT_COMMAND_TIMEOUT,
@@ -416,6 +416,7 @@ class AgentApp(App[None]):
         first_prompt: str | None = None,
         context: Context | None = None,
         theme: str = DEFAULT_THEME,
+        logo_colours: LogoColours = DEFAULT_LOGO_COLOURS,
         shell: Shell = run_shell,
         branch_reader: Callable[[Path], str | None] = read_git_branch,
     ) -> None:
@@ -426,6 +427,7 @@ class AgentApp(App[None]):
         self.call = call
         self.model = model
         self.think = think
+        self.logo_colours: LogoColours = logo_colours
         self.max_turns = max_turns
         self.command_timeout = command_timeout
         self.shell = shell
@@ -489,7 +491,11 @@ class AgentApp(App[None]):
                             color=True,
                             context=self.context.path.name if self.context else None,
                             skills=self.skills.skills,
-                        )
+                            logo_colours=self.logo_colours,
+                        ),
+                        # a wrapped line would break the pixel logo apart
+                        no_wrap=True,
+                        overflow="ellipsis",
                     ),
                     id="banner",
                 )

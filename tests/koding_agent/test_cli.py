@@ -55,6 +55,42 @@ def test_theme(argv: list[str], expected: str) -> None:
     assert parse_args(argv).theme == expected
 
 
+@pytest.mark.parametrize(
+    "argv,expected",
+    [
+        pytest.param([], "gradient", id="default"),
+        pytest.param(["--logo", "letters"], "letters", id="letters"),
+    ],
+)
+def test_logo_colours(argv: list[str], expected: str) -> None:
+    assert parse_args(argv).logo_colours == expected
+
+
+def test_unknown_logo_colours_are_rejected() -> None:
+    with pytest.raises(SystemExit) as exc:
+        parse_args(["--logo", "rainbow"])
+    assert exc.value.code == 2
+
+
+def test_logo_option_reaches_plain_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    received: dict[str, object] = {}
+
+    async def fake_run_plain(**kwargs: object) -> None:
+        received.update(kwargs)
+
+    monkeypatch.setattr(cli, "run_plain", fake_run_plain)
+    monkeypatch.setattr(cli, "load_context", lambda: None)
+
+    def fake_load_skills(_skills_dir: object) -> SkillLibrary:
+        return SkillLibrary({})
+
+    monkeypatch.setattr(cli, "load_skills", fake_load_skills)
+
+    cli.cli(["--plain", "--logo", "letters"])
+
+    assert received["logo_colours"] == "letters"
+
+
 def test_unknown_theme_is_rejected() -> None:
     with pytest.raises(SystemExit) as exc:
         parse_args(["--theme", "neon"])

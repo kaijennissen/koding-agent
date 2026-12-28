@@ -90,6 +90,7 @@ The TUI needs an interactive terminal on stdin and stdout. Without one (pipe, cr
 | `--api-key-env NAME` | environment variable holding the API key |
 | `-nc/--no-context` | do not load `AGENTS.md` project context |
 | `--skills-dir DIR`, `--no-skills` | load skills from a directory, or none |
+| `--logo {gradient,letters}` | banner logo colours: one gradient (default) or one colour per letter |
 
 Run `koding-agent --help` for the full list. Combining `-p`, `--plain` and a
 positional prompt is an error.
