@@ -6,7 +6,7 @@
 //   B  pencil  a hand-drawn construction drawing: outlines, hatching and orientation lines
 //
 // Runs in the browser (index.html loads it) and in Node, without dependencies:
-//   node docs/logo/kai-knot.js        rewrites the SVG exports next to this file and the README header
+//   node docs/logo/kai-knot.js        rewrites the README headers in docs/images
 "use strict";
 
 /* ============================================================ colour (OKLab / OKLCH) */
@@ -453,31 +453,18 @@ function readmeHeader(theme) {
 }
 
 /* ============================================================ exports */
-const EXPORTS = {
-  "kai-knot-dark.svg": ["colour", { mode: "blend", stage: "dark" }],
-  "kai-knot-light.svg": ["colour", { mode: "blend", stage: "light" }],
-  "kai-knot-construction.svg": ["colour", { mode: "blend", stage: "dark", grid: "on" }],
-  "kai-knot-pencil.svg": ["pencil", { ink: "graphite", level: "light" }],
-  "kai-knot-pencil-guides.svg": ["pencil", { ink: "graphite", level: "full" }],
-  "kai-knot-readme-light.svg": readmeLogo("light"),
-  "kai-knot-readme-dark.svg": readmeLogo("dark"),
-};
 // the README picks one by colour scheme; relative to this folder
 const README_HEADERS = { light: "../images/terminal-header-light.svg", dark: "../images/terminal-header-dark.svg" };
 
 if (typeof module !== "undefined") {
-  module.exports = { svg, scene, EXPORTS, DEFAULTS };
+  module.exports = { svg, scene, readmeHeader, DEFAULTS };
   if (require.main === module) {
     const fs = require("fs"), path = require("path");
-    for (const [file, [kind, opts]] of Object.entries(EXPORTS)) {
-      fs.writeFileSync(path.join(__dirname, file), svg(kind, opts) + "\n");
-      console.log("wrote", file);
-    }
     for (const [theme, file] of Object.entries(README_HEADERS)) {
       fs.writeFileSync(path.join(__dirname, file), readmeHeader(theme) + "\n");
       console.log("wrote", file);
     }
   }
 } else {
-  globalThis.KaiKnot = { svg, scene, EXPORTS, DEFAULTS };
+  globalThis.KaiKnot = { svg, scene, readmeHeader, DEFAULTS };
 }
