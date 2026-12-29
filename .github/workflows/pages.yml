@@ -1,0 +1,43 @@
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "docs/logo/kai-knot.js"
+      - "docs/images/terminal-header-*.svg"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The page draws the knot with the logo generator and, without JavaScript, shows the
+      # README header instead; both are copied next to it at deploy time, not duplicated.
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp website/* _site/
+          cp docs/logo/kai-knot.js docs/images/terminal-header-light.svg docs/images/terminal-header-dark.svg _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
