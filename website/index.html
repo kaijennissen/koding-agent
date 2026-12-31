@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>koding agent</title>
-  <meta name="description" content="A coding agent built from scratch in Python. It runs a small act → observe → decide loop.">
+  <meta name="description" content="Nobody asked for another coding agent. Here is a small one in Python anyway, built on a ReAct-style act → observe → decide loop.">
   <style>
     /* Paper and pencil colours match INK.colour and INK["colour-dark"] in kai-knot.js;
        construction.js sets --paper from the generator at run time. */
@@ -91,8 +91,8 @@
         <blockquote>“What I cannot create, I do not understand.”</blockquote>
         <figcaption>— Victor Frankenstein<a href="#note" aria-label="see note">*</a></figcaption>
       </figure>
-      <h1>a coding agent<br>written in Python.</h1>
-      <p class="lede">Built from scratch. A model writes a shell command, the agent runs it, and the output goes back to the model until it declares the task done: act → observe → decide.</p>
+      <h1>nobody asked for another coding agent.<br>here it is anyway.</h1>
+      <p class="lede">A small coding agent in Python, built on a ReAct-style loop: act → observe → decide. More plainly: while not done, ask the model what to do, run it, and hope it does nothing bad.</p>
       <div class="install">
         <p>run it straight from GitHub · needs uv and Ollama or an OpenRouter key</p>
         <div class="command"><code id="command">uvx --from git+https://github.com/kaijennissen/koding-agent koding-agent</code><button id="copy" type="button" hidden>copy</button><span class="hatch"></span></div>
