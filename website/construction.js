@@ -1,6 +1,6 @@
-// Draws the KAI knot on the page as a colour-pencil construction drawing, one stroke at a time.
+// Draws the logo on the page as a colour-pencil construction drawing, one stroke at a time.
 //
-// The strokes come from KaiKnot.scene() in docs/logo/kai-knot.js, which the Pages workflow copies
+// The strokes come from the logo generator, KaiKnot.scene() in docs/logo/kai-knot.js, which the Pages workflow copies
 // next to this file. The drawing runs in stages:
 //   1  construction lines, one lattice direction at a time, each swept across the sheet
 //   2  every beam outline, back to front, hidden lines included
@@ -12,7 +12,7 @@
 (() => {
   // Stretches the whole drawing; 1 is about 23 s. Try other speeds with ?tempo=1.5
   const TEMPO = Number(new URLSearchParams(location.search).get("tempo")) || 1;
-  const LATTICE = [104, 44, 164];   // the knot's edge directions in degrees, in drawing order
+  const LATTICE = [104, 44, 164];   // the logo's edge directions in degrees, in drawing order
   const OPTIONS = { level: "full", fill: "wash", wobble: "off", marks: "off" };
   const NS = "http://www.w3.org/2000/svg", U = 10;   // U: SVG units per lattice unit, as in kai-knot.js
 

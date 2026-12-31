@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # The page draws the knot with the logo generator and, without JavaScript, shows the
+      # The page draws the logo with its generator and, without JavaScript, shows the
       # README header instead; both are copied next to it at deploy time, not duplicated.
       - name: Assemble the site
         run: |
