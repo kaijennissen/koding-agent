@@ -11,7 +11,8 @@
 
 (() => {
   // Stretches the whole drawing; 1 is about 23 s. Try other speeds with ?tempo=1.5
-  const TEMPO = Number(new URLSearchParams(location.search).get("tempo")) || 1;
+  const tempo = Number(new URLSearchParams(location.search).get("tempo"));
+  const TEMPO = Number.isFinite(tempo) && tempo > 0 ? tempo : 1;   // animate() throws on a negative duration
   const LATTICE = [104, 44, 164];   // the logo's edge directions in degrees, in drawing order
   const OPTIONS = { level: "full", fill: "wash", wobble: "off", marks: "off" };
   const NS = "http://www.w3.org/2000/svg", U = 10;   // U: SVG units per lattice unit, as in kai-knot.js

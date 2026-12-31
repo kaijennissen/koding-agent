@@ -34,7 +34,7 @@
     .epigraph { margin: 0 0 30px; color: var(--muted); }
     .epigraph blockquote { margin: 0 0 4px; font-size: 14px; }
     .epigraph figcaption { font-size: 12px; }
-    .epigraph a, .note a { color: var(--link); text-decoration: none; }
+    .epigraph a, .note a, .caution a { color: var(--link); text-decoration: none; }
     h1 { margin: 0 0 24px; font-size: clamp(34px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.05em; }
     .lede { max-width: 42ch; margin: 0 0 36px; color: var(--muted); }
 
@@ -54,14 +54,18 @@
     .command code { font: inherit; }
     .command code::before { content: "$ "; color: var(--muted); }
     .command button { all: unset; flex: none; font-size: 11px; color: var(--muted); border-bottom: 1px solid currentColor; cursor: pointer; }
+    .command button[hidden] { display: none; }   /* all: unset drops the browser's rule for hidden */
     .command button:hover, .command button:focus-visible { color: var(--link); }
+    /* The top margin clears the command's edge lines, which run 16px past its corners. */
+    .install .caution { margin: 28px 0 0; max-width: 52ch; }
     nav { display: flex; flex-wrap: wrap; gap: 14px 28px; }
     nav a { text-decoration: none; border-bottom: 2px solid var(--link); padding-bottom: 2px; }
     nav a:hover { color: var(--link); }
 
     .drawing { grid-area: 1 / 2; align-self: center; margin: 0; padding: 6vh clamp(20px, 4vw, 64px) 6vh 2vw; }
     .drawing svg, .drawing img { display: block; width: 100%; height: auto; overflow: visible; }
-    .drawing:empty { aspect-ratio: 5 / 4; }
+    /* Holds the drawing's place until the script inserts it; without JavaScript the fallback image does. */
+    .drawing:not(:has(svg, img)) { aspect-ratio: 5 / 4; }
 
     /* The title block, as on a drawing sheet. */
     .titleblock {
@@ -96,6 +100,7 @@
       <div class="install">
         <p>run it straight from GitHub · needs uv and Ollama or an OpenRouter key</p>
         <div class="command"><code id="command">uvx --from git+https://github.com/kaijennissen/koding-agent koding-agent</code><button id="copy" type="button" hidden>copy</button><span class="hatch"></span></div>
+        <p class="caution">it runs model-written shell commands unfiltered. try it in a throwaway directory; do real work <a href="https://github.com/kaijennissen/koding-agent#running-it-in-isolation">in isolation</a>.</p>
       </div>
       <nav>
         <a href="https://github.com/kaijennissen/koding-agent">source on GitHub ↗</a>
