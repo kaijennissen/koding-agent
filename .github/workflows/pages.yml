@@ -6,7 +6,6 @@ on:
     paths:
       - "website/**"
       - "docs/logo/kai-knot.js"
-      - "docs/images/terminal-header-*.svg"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,13 +26,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # The page draws the logo with its generator and, without JavaScript, shows the
-      # README header instead; both are copied next to it at deploy time, not duplicated.
+      # The page draws the logo with its generator, so the generator ships next to it, and
+      # without JavaScript it shows the finished drawing, rendered here from the same options.
       - name: Assemble the site
         run: |
           mkdir _site
-          cp website/* _site/
-          cp docs/logo/kai-knot.js docs/images/terminal-header-light.svg docs/images/terminal-header-dark.svg _site/
+          cp website/index.html website/construction.js docs/logo/kai-knot.js _site/
+          node website/render-fallback.js _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

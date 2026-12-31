@@ -64,9 +64,13 @@
     nav a:hover { color: var(--link); }
 
     .drawing { grid-area: 1 / 2; align-self: center; margin: 0; padding: 6vh clamp(20px, 4vw, 64px) 6vh 2vw; }
-    .drawing svg, .drawing img { display: block; width: 100%; height: auto; overflow: visible; }
+    .drawing svg { display: block; width: 100%; height: auto; overflow: visible; }
     /* Holds the drawing's place until the script inserts it; without JavaScript the fallback image does. */
     .drawing:not(:has(svg, img)) { aspect-ratio: 5 / 4; }
+    /* Without JavaScript: the finished drawing from render-fallback.js, whose canvas reaches one drawing
+       width past the drawing on every side, so its construction lines cross the sheet as above. */
+    .drawing picture { display: block; }
+    .drawing picture img { display: block; width: 300%; max-width: none; height: auto; margin: -100% 0 -100% -100%; }
 
     /* The title block, as on a drawing sheet. */
     .titleblock {
@@ -110,7 +114,7 @@
       </nav>
     </header>
 
-    <figure class="drawing" id="drawing" role="img" aria-label="The logo, drawn in colour pencil as a construction drawing: one closed square beam that cannot exist in 3D."><noscript><picture><source media="(prefers-color-scheme: dark)" srcset="terminal-header-dark.svg"><img src="terminal-header-light.svg" alt=""></picture></noscript></figure>
+    <figure class="drawing" id="drawing" role="img" aria-label="The logo, drawn in colour pencil as a construction drawing: one closed square beam that cannot exist in 3D."><noscript><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg"><img src="logo-light.svg" alt=""></picture></noscript></figure>
 
     <p class="note" id="note">* Actually Richard Feynman. Misattributed in the spirit of Marc-Uwe Kling’s Kangaroo Chronicles.</p>
 

@@ -7,14 +7,20 @@
 //   3  the hatching
 //   4  the wash, which covers the hidden lines as it lands
 // With prefers-reduced-motion the drawing starts finished.
+//
+// Loaded in Node, the file only exports the drawing's options, so render-fallback.js can draw the
+// same logo, finished, for visitors without JavaScript.
 "use strict";
 
-(() => {
+const DRAWING = { level: "full", fill: "wash", wobble: "off", marks: "off" };   // KaiKnot pencil options
+const INKS = { light: "colour", dark: "colour-dark" };                           // pencil ink per colour scheme
+
+if (typeof document === "undefined") module.exports = { DRAWING, INKS };
+else (() => {
   // Stretches the whole drawing; 1 is about 23 s. Try other speeds with ?tempo=1.5
   const tempo = Number(new URLSearchParams(location.search).get("tempo"));
   const TEMPO = Number.isFinite(tempo) && tempo > 0 ? tempo : 1;   // animate() throws on a negative duration
   const LATTICE = [104, 44, 164];   // the logo's edge directions in degrees, in drawing order
-  const OPTIONS = { level: "full", fill: "wash", wobble: "off", marks: "off" };
   const NS = "http://www.w3.org/2000/svg", U = 10;   // U: SVG units per lattice unit, as in kai-knot.js
 
   const figure = document.getElementById("drawing");
@@ -27,7 +33,7 @@
 
   // Builds the SVG and the schedule: one [element, kind, start, duration, opacity] per path.
   function build(ink) {
-    const { prims, F, bg } = KaiKnot.scene("pencil", { ...OPTIONS, ink });
+    const { prims, F, bg } = KaiKnot.scene("pencil", { ...DRAWING, ink });
     const at = p => `${((p[0] - F.x0) * U).toFixed(2)},${((p[1] - F.y0) * U).toFixed(2)}`;
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${(F.w * U).toFixed(2)} ${(F.h * U).toFixed(2)}`);
@@ -91,7 +97,7 @@
   const finish = () => drawing.animations.forEach(a => { a.pause(); a.currentTime = drawing.total; });
   function render(animate) {
     drawing?.animations.forEach(a => a.cancel());
-    drawing = build(dark.matches ? "colour-dark" : "colour");
+    drawing = build(dark.matches ? INKS.dark : INKS.light);
     document.documentElement.style.setProperty("--paper", drawing.bg);
     figure.replaceChildren(drawing.svg);
     if (!animate) finish();
