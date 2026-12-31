@@ -30,7 +30,11 @@
       border: 1px solid var(--line);
     }
     .intro { position: relative; z-index: 1; grid-area: 1 / 1; align-self: center; padding: 6vh 0 6vh clamp(20px, 5vw, 72px); }
-    .kicker { margin: 0 0 18px; font-size: 12px; color: var(--muted); }
+    /* The epigraph, deliberately misattributed; the note at the bottom of the sheet says by whom. */
+    .epigraph { margin: 0 0 30px; color: var(--muted); }
+    .epigraph blockquote { margin: 0 0 4px; font-size: 14px; }
+    .epigraph figcaption { font-size: 12px; }
+    .epigraph a, .note a { color: var(--link); text-decoration: none; }
     h1 { margin: 0 0 24px; font-size: clamp(34px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.05em; }
     .lede { max-width: 42ch; margin: 0 0 36px; color: var(--muted); }
 
@@ -61,7 +65,7 @@
 
     /* The title block, as on a drawing sheet. */
     .titleblock {
-      position: relative; z-index: 1; grid-area: 2 / 1 / 3 / 3; justify-self: end;
+      position: relative; z-index: 1; grid-area: 2 / 2; justify-self: end; align-self: end;
       display: grid; grid-template-columns: repeat(2, auto);
       border-top: 1px solid var(--line); border-left: 1px solid var(--line);
       background: var(--paper); font-size: 11px;
@@ -69,19 +73,24 @@
     .titleblock > div { padding: 6px 12px; border-right: 1px solid var(--line); }
     .titleblock > div:last-child { border-right: 0; }
     .titleblock i { display: block; font-style: normal; font-size: 9px; color: var(--muted); }
+    .note { position: relative; z-index: 1; grid-area: 2 / 1; align-self: end; max-width: 64ch; margin: 0; padding: 0 0 12px clamp(20px, 5vw, 72px); font-size: 11px; color: var(--muted); }
 
     @media (max-width: 760px) {
-      .sheet { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+      .sheet { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; }
       .drawing { grid-area: 1 / 1; padding: 28px 22px 0; }
       .intro { grid-area: 2 / 1; padding: 28px 22px 40px; }
-      .titleblock { grid-area: 3 / 1; justify-self: stretch; grid-template-columns: 1fr 1fr; border-left: 0; }
+      .note { grid-area: 3 / 1; padding: 0 22px 20px; }
+      .titleblock { grid-area: 4 / 1; justify-self: stretch; grid-template-columns: 1fr 1fr; border-left: 0; }
     }
   </style>
 </head>
 <body>
   <main class="sheet">
     <header class="intro">
-      <p class="kicker">sheet 01 · koding agent</p>
+      <figure class="epigraph">
+        <blockquote>“What I cannot create, I do not understand.”</blockquote>
+        <figcaption>— Victor Frankenstein<a href="#note" aria-label="see note">*</a></figcaption>
+      </figure>
       <h1>a coding agent<br>written in Python.</h1>
       <p class="lede">Built from scratch. A model writes a shell command, the agent runs it, and the output goes back to the model until it declares the task done: act → observe → decide.</p>
       <div class="install">
@@ -96,6 +105,8 @@
     </header>
 
     <figure class="drawing" id="drawing" role="img" aria-label="The KAI knot: one closed square beam spelling k, a and i, drawn in colour pencil as a construction drawing. It cannot exist in 3D."><noscript><picture><source media="(prefers-color-scheme: dark)" srcset="terminal-header-dark.svg"><img src="terminal-header-light.svg" alt=""></picture></noscript></figure>
+
+    <p class="note" id="note">* Actually Richard Feynman. Misattributed in the spirit of Marc-Uwe Kling’s Kangaroo Chronicles.</p>
 
     <footer class="titleblock">
       <div><i>project</i>koding agent</div>
