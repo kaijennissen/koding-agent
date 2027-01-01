@@ -34,7 +34,7 @@ jobs:
           cp website/index.html website/construction.js docs/logo/kai-knot.js _site/
           node website/render-fallback.js _site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - name: Deploy to GitHub Pages
