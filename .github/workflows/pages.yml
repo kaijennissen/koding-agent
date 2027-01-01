@@ -33,7 +33,7 @@ jobs:
           mkdir _site
           cp website/index.html website/construction.js docs/logo/kai-knot.js _site/
           node website/render-fallback.js _site
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
