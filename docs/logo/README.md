@@ -10,7 +10,7 @@ counter-clockwise to match the angle of the banner's pixel logo.
 | `index.html` | Interactive page with both styles and their options, drawn live by `kai-knot.js`. Open it in a browser. |
 | `../images/terminal-header-light.svg`, `../images/terminal-header-dark.svg` | The README header: a terminal window on the drawing's paper with B in colour pencil, every face washed, no wobble and no axes. The README shows the one matching the reader's colour scheme. |
 | `../images/background-{light,dark}.{svg,png}` | 16:9 website-inspired backgrounds, with room for content on the left. PNGs are 1920 × 1080. |
-| `../images/background-linkedin-{light,dark}.{svg,png}` | Centre-cropped 4:1 backgrounds for LinkedIn personal profile banners. PNGs are 1584 × 396. |
+| `../images/background-linkedin-{light,dark}.{svg,png}` | 4:1 LinkedIn personal profile banners, with the complete logo resized to fit. PNGs are 1584 × 396. |
 
 Regenerate the README headers after changing the generator:
 

@@ -25,8 +25,15 @@ for (const [scheme, ink] of Object.entries(INKS)) {
 </svg>
 `;
   fs.writeFileSync(path.join(out, `background-${scheme}.svg`), background);
-  const linkedin = background
-    .replace('width="1920" height="1080" viewBox="0 0 1920 1080"', 'width="1584" height="396" viewBox="0 300 1920 480"')
-    .replace(`Koding agent ${scheme} background`, `Koding agent ${scheme} LinkedIn profile banner`);
+  const bannerScale = 500 / (F.w * 10);
+  const bannerY = (480 - F.h * 10 * bannerScale) / 2;
+  const linkedin = `<svg xmlns="http://www.w3.org/2000/svg" width="1584" height="396" viewBox="0 0 1920 480">
+<title>Koding agent ${scheme} LinkedIn profile banner</title>
+<rect width="1920" height="480" fill="${bg}"/>
+<defs><clipPath id="sheet"><rect x="28" y="28" width="1864" height="424"/></clipPath></defs>
+<g clip-path="url(#sheet)"><g transform="translate(1320 ${bannerY}) scale(${bannerScale})">${match[1]}</g></g>
+<rect x="28.5" y="28.5" width="1863" height="423" fill="none" stroke="${border}"/>
+</svg>
+`;
   fs.writeFileSync(path.join(out, `background-linkedin-${scheme}.svg`), linkedin);
 }
