@@ -25,4 +25,8 @@ for (const [scheme, ink] of Object.entries(INKS)) {
 </svg>
 `;
   fs.writeFileSync(path.join(out, `background-${scheme}.svg`), background);
+  const linkedin = background
+    .replace('width="1920" height="1080" viewBox="0 0 1920 1080"', 'width="1584" height="396" viewBox="0 300 1920 480"')
+    .replace(`Koding agent ${scheme} background`, `Koding agent ${scheme} LinkedIn profile banner`);
+  fs.writeFileSync(path.join(out, `background-linkedin-${scheme}.svg`), linkedin);
 }
