@@ -1,0 +1,42 @@
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "docs/logo/kai-knot.js"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The page draws the logo with its generator, so the generator ships next to it, and
+      # without JavaScript it shows the finished drawing, rendered here from the same options.
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp website/index.html website/construction.js docs/logo/kai-knot.js _site/
+          node website/render-fallback.js _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
