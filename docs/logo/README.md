@@ -1,8 +1,10 @@
 # KAI impossible knot
 
-The KAI knot from the start-up banner, redrawn as one closed square beam that
-cannot exist in 3D. It is built on an isometric lattice, turned 14°
-counter-clockwise to match the angle of the banner's pixel logo.
+The KAI knot as one closed square beam that cannot exist in 3D. It is built on
+an isometric lattice, turned 14° counter-clockwise: the lean of the start-up
+banner's first pixel logo, which it was redrawn from. The banner's pixel logo
+(`LOGO` in `src/koding_agent/banner.py`) is now the centre line of this beam,
+so a change to the knot's proportions needs new pixels there.
 
 | File | What it is |
 | --- | --- |

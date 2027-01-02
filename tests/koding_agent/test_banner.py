@@ -20,21 +20,18 @@ def test_color_banner_uses_ansi_codes() -> None:
 
 
 EXPECTED_PLAIN_LOGO = [
-    "                  ▄██       ",
-    "                 ▄█ ██      ",
-    "                ▄█ ▄ █      ",
-    "               █▀▄██▄██     ",
-    "              █▀▄█ ▀█ █     ",
-    "            ▄█▀▄█   █▄██    ",
-    "           ▄█ █▀    ▀█ █    ",
-    "▄▄        ▄█ █▀      █▄██   ",
-    "██▀█▄▄   █▀▄█▀       ▀█ █   ",
-    " █   ▀█▄█▀ █▄         █▄██  ",
-    " ██   ▄█▀▀█▄▀▀█▄▄     ▀█ █  ",
-    "  █  ▄█    ▀▀█▄▄▀█▄▄   █▄██ ",
-    "  ██▄█         ▀█▄▄▀▀█▄██ █ ",
-    "   █▀             ▀▀█▄▀▀█▄██",
-    "                     ▀▀███▀▀",
+    "                        ▄██▄    ",
+    "                      ▄█▀ ▀█    ",
+    "                    ▄█▀    █▄   ",
+    "                  ▄█▀  ▄██ ▀█   ",
+    "                ▄█▀  ▄█▀ █  █▄  ",
+    "              ▄█▀  ▄█▀   ██ ▀█  ",
+    "            ▄█▀  ▄█▀      █  █▄ ",
+    "███▄▄▄▄   ▄█▀  ▄██        ██ ▀█ ",
+    "▀█   ▀▀▀███▄▄▄   ▀▀▀██▄▄▄  █  █▄",
+    " █▄   ▄█▀   ▀▀▀██▄▄▄▄   ▀▀▀██▄██",
+    " ▀█ ▄█▀            ▀▀▀██▄▄▄▄█ ▀▀",
+    "  ██▀                     ▀▀▀   ",
 ]
 
 
@@ -90,9 +87,9 @@ def test_all_text_sits_to_the_right_of_the_logo_in_order() -> None:
     lines = render_banner("m", color=False, context="AGENTS.md").splitlines()
 
     assert len(lines) == len(EXPECTED_PLAIN_LOGO)
-    assert [line[:28] for line in lines] == EXPECTED_PLAIN_LOGO
-    # The 28-column snapshot plus the three-space gap puts text at column 31.
-    text = [line[31:].strip() for line in lines]
+    assert [line[:32] for line in lines] == EXPECTED_PLAIN_LOGO
+    # The 32-column snapshot plus the three-space gap puts text at column 35.
+    text = [line[35:].strip() for line in lines]
     assert [t for t in text if t] == [
         "koding agent",
         f"v{__version__} · type 'exit' to quit",

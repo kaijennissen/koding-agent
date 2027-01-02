@@ -26,46 +26,46 @@ type LogoColours = Literal["gradient", "letters"]
 LOGO_COLOURS: tuple[LogoColours, ...] = ("gradient", "letters")
 DEFAULT_LOGO_COLOURS: LogoColours = "gradient"
 
-# The KAI knot at 32 px, as hard pixels ("." is empty). Rasterised from the
-# vector logo with an 8x8 supersample per pixel, lit at 35% coverage, then
-# trimmed. Each terminal line shows two of these rows. A pixel's character is
-# one stop of the gradient that runs along the stroke (see GRADIENT).
+# The KAI knot at 32 px, as hard pixels ("." is empty): the centre line of the
+# beam in the vector logo (docs/logo/kai-knot.js), so the two share their
+# proportions. Rasterised at 0.92 px per lattice unit with a 1.2 px stroke and
+# an 8x8 supersample per pixel, lit at 35% coverage, then trimmed; where two
+# beams cross, the pixel belongs to the one in front. Each terminal line shows
+# two of these rows. A pixel's character is one stop of the gradient that runs
+# along the stroke (see GRADIENT).
 LOGO = (
-    "...................34.......",
-    "..................334.......",
-    "..................3.45......",
-    ".................22.55......",
-    ".................2...5......",
-    "................22.F.5......",
-    "...............11.FF.66.....",
-    "...............1.FFFF66.....",
-    "..............11.F.FF.6.....",
-    "..............0.FF..F.7.....",
-    ".............00.F...F.77....",
-    "............00.FF...GG77....",
-    "............0.FF....GG.8....",
-    "...........00.F......G.8....",
-    "...........0.FF......G.88...",
-    "0K........00.F.......GG88...",
-    "00KK.....00.FF.......GG.8...",
-    "00.KKK...0.FF.........G.8...",
-    ".0...KK.00.F..........G.88..",
-    ".0....K00..FF.........GG88..",
-    ".00....00JJ.FFF.......GG.9..",
-    ".00...00..JJ..FEE......H.9..",
-    "..0...0....JJJ..EE.....H.99.",
-    "..0..00......JJJ.EDD...HHAA.",
-    "..00.0.........II..DDC.HH.A.",
-    "..0000..........III..CCHH.A.",
-    "...00.............III.CCH.AA",
-    "...0................II..HHBB",
-    ".....................IIIHHBB",
-    ".......................IIH..",
+    ".........................33.....",
+    "........................3344....",
+    ".......................23.44....",
+    "......................22...5....",
+    ".....................22....5....",
+    "....................11.....66...",
+    "...................11...FF.66...",
+    "..................01...FFF..7...",
+    ".................00...FF.F..7...",
+    "................00...FF..F..88..",
+    "...............00...FF...FG.88..",
+    "..............00...FF....GG..8..",
+    ".............00...FF......G..8..",
+    "............00...FF.......G..88.",
+    "KKK........00...FF........GG.99.",
+    "0KKKKKK...00...FFF........GG..9.",
+    "00...KKKK00......FFEEE.....G..9.",
+    ".0......00JJJJ......EEEDD..G..AA",
+    ".0.....00...JJJJJ.......DCCHH.AA",
+    ".00...00.......JJIIII......HHCCA",
+    ".00..00............IIIII....H.CB",
+    "..0.00................IIIIIIH...",
+    "..000.....................IIH...",
+    "..00............................",
 )
 
 # Gradient stops in order along the stroke: the letter the stop belongs to and
 # its colour. The three letters blend into each other (mixed in OKLab); the
 # "letters" colouring paints every stop in its letter's brand colour instead.
+# A beam only carries stops of its own letter, each over a fixed share of its
+# length: the k's stem and arm 0-3, the i 4-B, the a's base C-F, left leg F and
+# right leg F-H, the k's leg I-K.
 GRADIENT = {
     "0": ("k", "#FF00D4"),
     "1": ("k", "#F95EC6"),
