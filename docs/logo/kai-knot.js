@@ -146,8 +146,9 @@ function knotFill(mode, stage) {
 }
 
 /* ============================================================ view */
-// The isometric drawing turned counter-clockwise by the mean lean of the knot-banner-logo pixel strokes
-// (stem and i +13.8 deg, arm +29.4 deg, leg -1.2 deg against isometric), centred on the knot.
+// The isometric drawing turned counter-clockwise by the mean lean of the strokes in the banner's first
+// pixel logo (stem and i +13.8 deg, arm +29.4 deg, leg -1.2 deg against isometric), centred on the knot.
+// The banner's pixel logo is now the centre line of this drawing (LOGO in src/koding_agent/banner.py).
 const LEAN = 14.0;
 const ROT = (() => { const a = LEAN * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return ([x, y]) => [c * x + s * y, -s * x + c * y]; })();
 const UNROT = (() => { const a = LEAN * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return ([x, y]) => [c * x - s * y, s * x + c * y]; })();
